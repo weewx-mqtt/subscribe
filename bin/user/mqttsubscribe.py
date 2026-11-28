@@ -2672,6 +2672,10 @@ class MQTTSubscribeConfiguration(ConfigValidator):
     """ Manage the MQTTSubscribe configuration. """
 
     root_section = 'MQTTSubscribe'
+    templated_section_name = 'topics'
+    reserved_subsection_name = 'message'
+    reserved_subsection_key = 'callback_config_name'
+    nested_templated_section_name = 'subfields'
     carve_out_sections = ('weewx',)  # [[weewx]] validated semantically by ManageWeewxConfig, not the structure checker
 
     deprecated_options = {
@@ -2884,10 +2888,8 @@ class MQTTSubscribeConfiguration(ConfigValidator):
                                        section_configspec, section_deprecated_options,
                                        error_msgs, warn_msgs, reserved_subsection_name=None):
         # pylint: disable=too-many-arguments
-        # The reserved subsection name is per-topic `callback_config_name`, inheriting `[[topics]]` default (default `message`).
-        if reserved_subsection_name is None:
-            reserved_subsection_name = self.reserved_subsection_name
-        reserved_subsection_name = section.get('callback_config_name', reserved_subsection_name)
+        # The enclosing `[[topics]]` name arrives here; the topic may override it again.
+        reserved_subsection_name = self._resolve_reserved_subsection_name(section, default=reserved_subsection_name)
         # Normalize a renamed message subsection back to `message` for schema matching.
         section = _rename_subsection(section, reserved_subsection_name, self.reserved_subsection_name)
         # Some fields are configured

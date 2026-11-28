@@ -21,7 +21,7 @@ from test_weewx_stubs import BaseTestClass
 test_weewx_stubs.setup_stubs()
 
 from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT
-from user.config_validate import apply_value_type_validation
+from user.config_validate import ConfigValidator, apply_value_type_validation
 
 
 def full_spec():
@@ -556,6 +556,26 @@ class TestValueTypeValidation(BaseTestClass):
         error_msgs = []
         apply_value_type_validation(section, {'port': 'integer', 'keepalive': 'integer'}, error_msgs=error_msgs)
         self.assertEqual(error_msgs, [])
+
+
+class TestReservedSubsectionKey(BaseTestClass):
+    def test_override_key_resolves_from_the_section(self):
+        validator = ConfigValidator()
+        validator.reserved_subsection_name = 'special'
+        validator.reserved_subsection_key = 'special_name'
+        section = configobj.ConfigObj(['special_name = other'])
+        self.assertEqual(validator._resolve_reserved_subsection_name(section), 'other')
+
+    def test_no_override_key_keeps_the_reserved_name(self):
+        validator = ConfigValidator()
+        validator.reserved_subsection_name = 'special'
+        self.assertEqual(validator._resolve_reserved_subsection_name(configobj.ConfigObj()), 'special')
+
+    def test_explicit_default_wins_over_the_class_attribute(self):
+        validator = ConfigValidator()
+        validator.reserved_subsection_name = 'special'
+        self.assertEqual(validator._resolve_reserved_subsection_name(configobj.ConfigObj(), default='per-topic'),
+                         'per-topic')
 
 
 if __name__ == '__main__':

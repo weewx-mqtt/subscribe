@@ -27,7 +27,9 @@ tree plus a `section_deprecated_options` map (`deprecated_severity` `WARN`/`ERRO
 reporting unknown options/subsections, `REPLACE_ME`, and templated subsection names; no
 value/type checking and no defaults merging. Structural knobs are class attributes
 (`root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
-`reserved_subsection_name`, `nested_templated_section_name`, `carve_out_sections`);
+`reserved_subsection_name`, `reserved_subsection_key`, `nested_templated_section_name`,
+`carve_out_sections`); `None` means the extension has no such section, and
+`MQTTSubscribeConfiguration` sets them to MQTTSubscribe's names.
 `_validate_templated_subsection` and `_validate_nested_templated_subsection` are overridable
 hooks (that is how `MQTTSubscribeConfiguration` adds MQTTSubscribe's `[[topics]]` /
 `[[subfields]]` rules).
@@ -65,8 +67,8 @@ with `(parent, hierarchy, section, ...)`, keyword-only `section_configspec`, `se
   (user-chosen subsection names, e.g. `[[topics]]` topic names; `REPLACE_ME` `required_sentinel` handled
   first; the reserved subsection handled separately). `parent` = the subsection name. `section_configspec` =
   `section_configspec[self.spec_template_name]`; `section_deprecated_options`
-  = `...get(self.spec_template_name, {})`. `reserved_subsection_name` = the reserved name after any override
-  from the enclosing section. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection`
+  = `...get(self.spec_template_name, {})`. `reserved_subsection_name` = the reserved name after any
+  override from the enclosing section's `reserved_subsection_key`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection`
   renamed `message` back to `message`, then `(len(section.sections)>1) or (len==1 and message not in...)` ->
   `self.validate(...section_configspec...)`, else **topic-as-field** `self.topic_as_field_config_spec` +
   `self.topic_as_field_deprecated_options`.
@@ -82,7 +84,7 @@ with `(parent, hierarchy, section, ...)`, keyword-only `section_configspec`, `se
   `section_deprecated_options`, `Unknown option, <hierarchy><sub>.`.
 - **`_check_items` / `_log_deprecated_option`.** known-key + `required_sentinel` + deprecated; `deprecated_severity`.
 - **Knobs** `root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
-  `reserved_subsection_name`, `nested_templated_section_name`, `carve_out_sections`.
-  (`callback_config_name` key name is `callback_config_name`.)
+  `reserved_subsection_name`, `reserved_subsection_key`, `nested_templated_section_name`,
+  `carve_out_sections`. `None` means the extension has no such section.
 
 Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, separate from hooks.

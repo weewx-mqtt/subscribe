@@ -21,13 +21,14 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
 
     A base class: subclasses supply the section names and override the hooks. """
 
-    # Structural knobs; subclasses override.
-    root_section = None                        # set by the subclass; used to resolve spec paths
+    # Structural knobs; subclasses override. None means "this extension has no such section".
+    root_section = None                        # used to resolve spec paths
     spec_template_name = 'REPLACE_ME'          # a node in the spec, never in the config
     required_sentinel = 'REPLACE_ME'           # value or subsection name meaning "must be replaced"
-    templated_section_name = 'topics'          # config section whose subsection names the spec cannot know
-    reserved_subsection_name = 'message'       # the subsection in a templated section that is not templated
-    nested_templated_section_name = 'subfields'  # templated section nested in a templated subsection
+    templated_section_name = None              # config section whose subsection names the spec cannot know
+    reserved_subsection_name = None            # the subsection in a templated section that is not templated
+    reserved_subsection_key = None             # key in a templated section that overrides reserved_subsection_name
+    nested_templated_section_name = None       # templated section nested in a templated subsection
     carve_out_sections = ()                    # subsection names not structurally checked (semantic checks elsewhere)
 
     def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
@@ -69,12 +70,18 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
         elif key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
             self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
 
+    def _resolve_reserved_subsection_name(self, section, default=None):
+        """ The reserved subsection name, honoring the override key in `section`. """
+        name = self.reserved_subsection_name if default is None else default
+        if self.reserved_subsection_key is None:
+            return name
+        return section.get(self.reserved_subsection_key, name)
+
     def _validate_sections(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         for subsection in section.sections:
             if subsection == self.required_sentinel:
                 error_msgs.append(f"A value is required for {hierarchy}{subsection}.")
             elif parent == self.templated_section_name and subsection != self.reserved_subsection_name:
-                reserved_subsection_name = section.get('callback_config_name', self.reserved_subsection_name)
                 self._validate_templated_subsection(subsection,
                                                     hierarchy,
                                                     section[subsection],
@@ -82,7 +89,7 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
                                                     section_deprecated_options=section_deprecated_options.get(self.spec_template_name, {}),
                                                     error_msgs=error_msgs,
                                                     warn_msgs=warn_msgs,
-                                                    reserved_subsection_name=reserved_subsection_name)
+                                                    reserved_subsection_name=self._resolve_reserved_subsection_name(section))
             elif subsection not in section_configspec.sections:
                 self._validate_unknown_subsection(parent, hierarchy, section, subsection,
                                                   section_configspec=section_configspec,
@@ -137,9 +144,9 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
         (user-chosen subsection names; `subsection == self.required_sentinel` handled first).
         `section_configspec` is `section_configspec[self.spec_template_name]`; `section_deprecated_options`
         is `...get(self.spec_template_name, {})`. `reserved_subsection_name` is the reserved name after
-        any override from the enclosing section. `parent` = `subsection`; `hierarchy` already ends with
-        `<templated section name>-`. Append to `error_msgs`/`warn_msgs` or call `self.validate(...)`.
-        Default no-op. """
+        any override from the enclosing section's `reserved_subsection_key`. `parent` = `subsection`;
+        `hierarchy` already ends with `<templated section name>-`. Append to `error_msgs`/`warn_msgs`
+        or call `self.validate(...)`. Default no-op. """
 
 
 def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=lambda c: c.get('stop_on_validation_errors', False),
