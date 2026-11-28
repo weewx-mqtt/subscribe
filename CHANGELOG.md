@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- `stop_on_validation_errors` default is now explicitly `false` everywhere: `CONFIG_SPEC_TEXT`,
+  `install.py`, generated `mqttsubscribe.example.conf`, runtime fallback, docs. Previously the
+  shipped value and `CONFIG_SPEC_TEXT` were `true` while the runtime default was `false`.
+
 - Internal: configuration validation (`MQTTSubscribeConfiguration`) now wraps a reusable
   `ConfigValidator` (`bin/user/config_validate.py`); the `stop_on_validation_errors` policy is
   factored into `apply_stop_on_validation_errors`. No user-facing behavior change.

@@ -25,7 +25,7 @@ CONFIG_SPEC_TEXT = """ \
 
     # Controls if validation errors raise an exception (stopping WeeWX from starting) or only logged.
     # Default is false
-    stop_on_validation_errors = true
+    stop_on_validation_errors = false
 
     # The binding, loop or archive.
     # Default is loop.
