@@ -2870,8 +2870,10 @@ class MQTTSubscribeConfiguration(ConfigValidator):
 
     def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         # pylint: disable=too-many-arguments
+        # The message subsection name is per-topic `callback_config_name` (default `message`).
+        message_section_name = section.get('callback_config_name', self.message_section_name)
         # Some fields are configured
-        if (len(section.sections) > 1) or (len(section.sections) == 1 and self.message_section_name not in section.sections):
+        if (len(section.sections) > 1) or (len(section.sections) == 1 and message_section_name not in section.sections):
             self.validate(parent,
                           hierarchy,
                           section,

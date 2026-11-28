@@ -425,7 +425,7 @@ class TestStructuralValidationCharacterization(BaseTestClass):
             [[[[foo]]]]
                 type = json
 ''')
-        self.assertEqual(error_msgs, ['Unknown option, MQTTSubscribe-topics-t-foo-type.'])
+        self.assertEqual(error_msgs, ['Unknown option, MQTTSubscribe-topics-t-foo.'])
 
     def test_callback_config_name_renamed_but_message_still_ok_structurally(self):
         # structurally OK, but runtime TopicManager would read 'foo', not 'message' (MessageCallbackProvider 49001 later)
