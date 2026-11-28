@@ -5,11 +5,10 @@
 #
 """ Generic, structure-only configuration validation.
 
-Reusable core extracted from MQTTSubscribeConfiguration. Checks a configobj
-section tree against a configobj 'configspec' known-keys tree plus a
-deprecated-options map, accumulating error_msgs/warn_msgs. No value/type
-checking, no defaults merging. Subclasses supply any extension-specific
-hooks; defaults preserve MQTTSubscribe's original behavior.
+Checks a configobj section tree against a configobj 'configspec' known-keys
+tree plus a deprecated-options map, accumulating error_msgs/warn_msgs. No
+value/type checking, no defaults merging. Subclasses supply the section names
+and any extension-specific hooks.
 """
 
 # pylint: disable=too-many-arguments
@@ -17,17 +16,19 @@ hooks; defaults preserve MQTTSubscribe's original behavior.
 from configobj import validate as configobj_validate
 
 
-class ConfigValidator():
-    """ Reusable structural configuration validator. """
+class ConfigValidator():  # pylint: disable=too-few-public-methods
+    """ Reusable structural configuration validator.
 
-    # Structural knobs; subclasses override. Defaults preserve original behavior.
-    root_section = 'MQTTSubscribe'       # root section name used when resolving specs
-    template_section = 'REPLACE_ME'      # arbitrary-name template section in the spec
-    required_sentinel = 'REPLACE_ME'     # value/section name meaning "must be replaced"
-    message_section_name = 'message'     # message subsection name
-    topic_section_name = 'topics'        # topics section name
-    subfields_section_name = 'subfields'  # array subfields section name
-    carve_out_sections = ()               # subsection names not structurally checked (semantic checks elsewhere)
+    A base class: subclasses supply the section names and override the hooks. """
+
+    # Structural knobs; subclasses override.
+    root_section = None                        # set by the subclass; used to resolve spec paths
+    spec_template_name = 'REPLACE_ME'          # a node in the spec, never in the config
+    required_sentinel = 'REPLACE_ME'           # value or subsection name meaning "must be replaced"
+    templated_section_name = 'topics'          # config section whose subsection names the spec cannot know
+    reserved_subsection_name = 'message'       # the subsection in a templated section that is not templated
+    nested_templated_section_name = 'subfields'  # templated section nested in a templated subsection
+    carve_out_sections = ()                    # subsection names not structurally checked (semantic checks elsewhere)
 
     def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         """ Validate a configuration section."""
@@ -72,15 +73,16 @@ class ConfigValidator():
         for subsection in section.sections:
             if subsection == self.required_sentinel:
                 error_msgs.append(f"A value is required for {hierarchy}{subsection}.")
-            elif parent == self.topic_section_name and subsection != self.message_section_name:
-                self._validate_topics_section(subsection,
-                                              hierarchy,
-                                              section[subsection],
-                                              section_configspec=section_configspec[self.template_section],
-                                              section_deprecated_options=section_deprecated_options.get(self.template_section, {}),
-                                              error_msgs=error_msgs,
-                                              warn_msgs=warn_msgs,
-                                              message_section_name=section.get('callback_config_name', self.message_section_name))
+            elif parent == self.templated_section_name and subsection != self.reserved_subsection_name:
+                reserved_subsection_name = section.get('callback_config_name', self.reserved_subsection_name)
+                self._validate_templated_subsection(subsection,
+                                                    hierarchy,
+                                                    section[subsection],
+                                                    section_configspec=section_configspec[self.spec_template_name],
+                                                    section_deprecated_options=section_deprecated_options.get(self.spec_template_name, {}),
+                                                    error_msgs=error_msgs,
+                                                    warn_msgs=warn_msgs,
+                                                    reserved_subsection_name=reserved_subsection_name)
             elif subsection not in section_configspec.sections:
                 self._validate_unknown_subsection(parent, hierarchy, section, subsection,
                                                   section_configspec=section_configspec,
@@ -100,40 +102,43 @@ class ConfigValidator():
                                      section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         if subsection in self.carve_out_sections:
             return
-        if parent == self.subfields_section_name:
-            self._validate_subfield(parent, hierarchy, section, subsection,
-                                    section_configspec=section_configspec,
-                                    section_deprecated_options=section_deprecated_options,
-                                    error_msgs=error_msgs,
-                                    warn_msgs=warn_msgs)
+        if parent == self.nested_templated_section_name:
+            self._validate_nested_templated_subsection(parent, hierarchy, section, subsection,
+                                                       section_configspec=section_configspec,
+                                                       section_deprecated_options=section_deprecated_options,
+                                                       error_msgs=error_msgs,
+                                                       warn_msgs=warn_msgs)
             return
-        if self.template_section in section_configspec.sections:
+        if self.spec_template_name in section_configspec.sections:
             self.validate(subsection,
                           hierarchy,
                           section[subsection],
-                          section_configspec=section_configspec[self.template_section],
-                          section_deprecated_options=section_deprecated_options.get(self.template_section, {}),
+                          section_configspec=section_configspec[self.spec_template_name],
+                          section_deprecated_options=section_deprecated_options.get(self.spec_template_name, {}),
                           error_msgs=error_msgs,
                           warn_msgs=warn_msgs)
         elif subsection not in section_deprecated_options:
             error_msgs.append(f"Unknown option, {hierarchy}{subsection}.")
 
-    def _validate_subfield(self, parent, hierarchy, section, subsection, *,
-                           section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        """ Hook: called by `_validate_unknown_subsection` when `parent == self.subfields_section_name`
-        for a subsection not in `section_configspec`, not `required_sentinel`, and not in
-        `self.carve_out_sections`, before the `template_section`/unknown-option fallback.
-        `subsection` is an arbitrary subfield name; `section[subsection]` is its body.
-        Append to `error_msgs`/`warn_msgs` or call `self.validate(...)`. Default no-op. """
+    def _validate_nested_templated_subsection(self, parent, hierarchy, section, subsection, *,
+                                              section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        """ Hook: called by `_validate_unknown_subsection` when
+        `parent == self.nested_templated_section_name` for a subsection not in `section_configspec`,
+        not `required_sentinel`, and not in `self.carve_out_sections`, before the
+        `spec_template_name`/unknown-option fallback. `subsection` is a user-chosen name;
+        `section[subsection]` is its body. Append to `error_msgs`/`warn_msgs` or call
+        `self.validate(...)`. Default no-op. """
 
-    def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs, message_section_name=None):
+    def _validate_templated_subsection(self, parent, hierarchy, section, *,
+                                       section_configspec, section_deprecated_options,
+                                       error_msgs, warn_msgs, reserved_subsection_name=None):
         """ Hook: called by `_validate_sections` for each `subsection` when
-        `parent == self.topic_section_name and subsection != self.message_section_name`
-        (arbitrary topic/field names; `subsection == self.required_sentinel` handled first).
-        `section_configspec` is `section_configspec[self.template_section]`; `section_deprecated_options`
-        is `...get(self.template_section, {})`. `message_section_name` = `section.get('callback_config_name',
-        inherited)`, inherited `message_section_name` (already from `[[topics]]`, default `self.message_section_name`).
-        `parent`=subsection; `hierarchy` already has `<parent-topics-name>-`. Append or `self.validate(...)`.
+        `parent == self.templated_section_name and subsection != self.reserved_subsection_name`
+        (user-chosen subsection names; `subsection == self.required_sentinel` handled first).
+        `section_configspec` is `section_configspec[self.spec_template_name]`; `section_deprecated_options`
+        is `...get(self.spec_template_name, {})`. `reserved_subsection_name` is the reserved name after
+        any override from the enclosing section. `parent` = `subsection`; `hierarchy` already ends with
+        `<templated section name>-`. Append to `error_msgs`/`warn_msgs` or call `self.validate(...)`.
         Default no-op. """
 
 
@@ -148,12 +153,15 @@ def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=
         if on_warn is not None:
             on_warn(msg)
 
-    if error_msgs:
-        if to_bool(read(config)):
-            raise raise_error(format_error('\n'.join(error_msgs)))
-        for msg in error_msgs:
-            if on_error is not None:
-                on_error(msg)
+    if not error_msgs:
+        return
+
+    if to_bool(read(config)):
+        raise raise_error(format_error('\n'.join(error_msgs)))
+
+    for msg in error_msgs:
+        if on_error is not None:
+            on_error(msg)
 
 def apply_value_type_validation(section, typed_checks, *, error_msgs, hierarchy='', validator=None, value_error_format=None):
     """ Additional, opt-in value-type validation (configobj.validate) on top of structural checks.
@@ -164,18 +172,34 @@ def apply_value_type_validation(section, typed_checks, *, error_msgs, hierarchy=
     if validator is None:
         validator = configobj_validate.Validator()
     if value_error_format is None:
-        def value_error_format(key, value, check, error):  # noqa: E306
-            return f"Invalid value for {hierarchy}{key}: {value!r} ({check}): {error}"
+        value_error_format = _value_error_formatter(hierarchy)
+
     for key, check in typed_checks.items():
-        if key in section and key not in section.sections:
-            value = section[key]
-            if value in ('REPLACE_ME', 'NOT_SET'):
-                continue
-            try:
-                validator.check(check, value)
-            except (configobj_validate.VdtTypeError,
-                    configobj_validate.VdtValueError,
-                    configobj_validate.VdtMissingValue,
-                    configobj_validate.VdtParamError,
-                    configobj_validate.VdtUnknownCheckError) as error:
-                error_msgs.append(value_error_format(key, value, check, error))
+        _check_value_type(section, key, check,
+                          error_msgs=error_msgs,
+                          validator=validator,
+                          value_error_format=value_error_format)
+
+
+def _value_error_formatter(hierarchy):
+    """ Build the default error formatter, closing over the hierarchy prefix. """
+    def format_error(key, value, check, error):
+        return f"Invalid value for {hierarchy}{key}: {value!r} ({check}): {error}"
+    return format_error
+
+
+def _check_value_type(section, key, check, *, error_msgs, validator, value_error_format):
+    """ Type-check one scalar key, appending a formatted error on failure. """
+    if key not in section or key in section.sections:
+        return
+    value = section[key]
+    if value in ('REPLACE_ME', 'NOT_SET'):
+        return
+    try:
+        validator.check(check, value)
+    except (configobj_validate.VdtTypeError,
+            configobj_validate.VdtValueError,
+            configobj_validate.VdtMissingValue,
+            configobj_validate.VdtParamError,
+            configobj_validate.VdtUnknownCheckError) as error:
+        error_msgs.append(value_error_format(key, value, check, error))

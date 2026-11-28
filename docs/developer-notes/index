@@ -24,11 +24,13 @@ reusable, structure-only validator, `ConfigValidator` (`bin/user/config_validate
 `ConfigValidator.validate(parent, hierarchy, section, *, section_configspec, section_deprecated_options,
 error_msgs, warn_msgs)` checks a configobj section against a configobj known-keys `section_configspec`
 tree plus a `section_deprecated_options` map (`deprecated_severity` `WARN`/`ERROR`, `deprecated_msg`),
-reporting unknown options/subsections, `REPLACE_ME`, and `REPLACE_ME`-template arbitrary names; no
+reporting unknown options/subsections, `REPLACE_ME`, and templated subsection names; no
 value/type checking and no defaults merging. Structural knobs are class attributes
-(`root_section`, `template_section`, `required_sentinel`, `message_section_name`, `topic_section_name`,
-`subfields_section_name`); `_validate_topics_section` and `_validate_subfield` are overridable hooks
-(that is how `MQTTSubscribeConfiguration` adds MQTTSubscribe's `[[topics]]` / `[[subfields]]` rules).
+(`root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
+`reserved_subsection_name`, `nested_templated_section_name`, `carve_out_sections`);
+`_validate_templated_subsection` and `_validate_nested_templated_subsection` are overridable
+hooks (that is how `MQTTSubscribeConfiguration` adds MQTTSubscribe's `[[topics]]` /
+`[[subfields]]` rules).
 
 The `stop_on_validation_errors` policy is `apply_stop_on_validation_errors(config, error_msgs, *,
 warn_msgs, read, to_bool, on_warn, on_error, raise_error, format_error)`; it is applied by callers,
@@ -39,7 +41,7 @@ layer-3 WeeWX/`mqttcommon` checks are separate and always raise. No user-facing 
 
 ## `REPLACE_ME`, `REPLACE_ME_TOO`, `NOT_SET`
 
-`CONFIG_SPEC_TEXT` sentinels (see `ConfigValidator.required_sentinel`, `template_section`):
+`CONFIG_SPEC_TEXT` sentinels (see `ConfigValidator.required_sentinel`, `spec_template_name`):
 
 - **`REPLACE_ME`** — in real user config, `value == 'REPLACE_ME'` -> `A value is required for <hierarchy><key>.`;
   a `REPLACE_ME` subsection -> `A value is required for <hierarchy>REPLACE_ME.`. In `CONFIG_SPEC_TEXT`, a
@@ -57,27 +59,30 @@ Overridable; defaults preserve behavior. Called by `_validate_sections` / `_vali
 with `(parent, hierarchy, section, ...)`, keyword-only `section_configspec`, `section_deprecated_options`,
 `error_msgs`, `warn_msgs`. `hierarchy` is `root-<sub>-...-`. You append messages and/or call `self.validate`.
 
-- **`_validate_topics_section(parent, hierarchy, section, *, section_configspec, section_deprecated_options,
-  error_msgs, warn_msgs, message_section_name=None)`.** Called for each `subsection` when
-  `parent == self.topic_section_name and subsection != self.message_section_name` (i.e. `[[topics]]` topic
-  names; `REPLACE_ME` `required_sentinel` handled first; `message` sibling handled separately). `parent` =
-  the topic name. `section_configspec` = `section_configspec[self.template_section]`; `section_deprecated_options`
-  = `...get(self.template_section, {})`. `message_section_name` = `section.get('callback_config_name',
-  inherited)`; inherited = passed `message_section_name` or `self.message_section_name`, and `[[topics]]`-level
-  `callback_config_name`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection` renamed
-  `message` back to `message`, then `(len(section.sections)>1) or (len==1 and message not in...)` ->
+- **`_validate_templated_subsection(parent, hierarchy, section, *, section_configspec,
+  section_deprecated_options, error_msgs, warn_msgs, reserved_subsection_name=None)`.** Called for each
+  `subsection` when `parent == self.templated_section_name and subsection != self.reserved_subsection_name`
+  (user-chosen subsection names, e.g. `[[topics]]` topic names; `REPLACE_ME` `required_sentinel` handled
+  first; the reserved subsection handled separately). `parent` = the subsection name. `section_configspec` =
+  `section_configspec[self.spec_template_name]`; `section_deprecated_options`
+  = `...get(self.spec_template_name, {})`. `reserved_subsection_name` = the reserved name after any override
+  from the enclosing section. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection`
+  renamed `message` back to `message`, then `(len(section.sections)>1) or (len==1 and message not in...)` ->
   `self.validate(...section_configspec...)`, else **topic-as-field** `self.topic_as_field_config_spec` +
   `self.topic_as_field_deprecated_options`.
-- **`_validate_subfield(parent, hierarchy, section, subsection, *, section_configspec, section_deprecated_options,
-  error_msgs, warn_msgs)`.** Called when `parent == self.subfields_section_name`, `subsection` unknown, not
-  `carve_out_sections`, before `template_section`/unknown-option fallback. `subsection` = arbitrary subfield
-  name; `section[subsection]`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `self.validate(...,
-  section_configspec=self.config_spec[root_section][topic_section_name][template_section][template_section],
+- **`_validate_nested_templated_subsection(parent, hierarchy, section, subsection, *,
+  section_configspec, section_deprecated_options, error_msgs, warn_msgs)`.** Called when
+  `parent == self.nested_templated_section_name`, `subsection` unknown, not `carve_out_sections`, before
+  the `spec_template_name`/unknown-option fallback. `subsection` = user-chosen name; `section[subsection]`.
+  **Base no-op.** `MQTTSubscribeConfiguration` overrides: `self.validate(...,
+  section_configspec=self.config_spec[root_section][templated_section_name][spec_template_name][spec_template_name],
   section_deprecated_options=field_deprecated_options)`.
-- **`_validate_unknown_subsection(...)`.** Generic; honors `carve_out_sections`, `subfields_section_name` ->
-  `_validate_subfield`, `template_section`, `section_deprecated_options`, `Unknown option, <hierarchy><sub>.`.
+- **`_validate_unknown_subsection(...)`.** Generic; honors `carve_out_sections`,
+  `nested_templated_section_name` -> `_validate_nested_templated_subsection`, `spec_template_name`,
+  `section_deprecated_options`, `Unknown option, <hierarchy><sub>.`.
 - **`_check_items` / `_log_deprecated_option`.** known-key + `required_sentinel` + deprecated; `deprecated_severity`.
-- **Knobs** `root_section`, `template_section`, `required_sentinel`, `message_section_name`, `topic_section_name`,
-  `subfields_section_name`, `carve_out_sections`. (`callback_config_name` key name is `callback_config_name`.)
+- **Knobs** `root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
+  `reserved_subsection_name`, `nested_templated_section_name`, `carve_out_sections`.
+  (`callback_config_name` key name is `callback_config_name`.)
 
 Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, separate from hooks.

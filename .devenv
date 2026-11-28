@@ -5,7 +5,7 @@ WEEWX_TOOL_PATH=${WEEWX_TOOL_PATH:-$HOME/weewx_code/weewx-extensions/development
 export WEEWX_MODULE_NAME=mqttsubscribe
 
 # What the analyze-test workflow lints.
-export WEEWX_LINT_PATHS='./bin/user/mqttsubscribe.py ./bin/user/mqttcommon.py'
+export WEEWX_LINT_PATHS='./bin/user/mqttsubscribe.py ./bin/user/config_validate.py ./bin/user/mqttcommon.py'
 
 # The shared repositories this repository vendors.
 export WEEWX_COMMON_REPOS='https://github.com/weewx-mqtt/mqttcommon'

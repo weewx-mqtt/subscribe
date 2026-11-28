@@ -14,20 +14,20 @@ from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT
 
 
 def validate_topic_section(config_text, section, topic_name, use_deprecated=True):
-    """ Run _validate_topics_section on a topic section and return its messages. """
+    """ Run _validate_templated_subsection on a topic section and return its messages. """
     error_msgs = []
     warn_msgs = []
     deprecated = (MQTTSubscribeConfiguration.deprecated_options.get('MQTTSubscribe', {})
                   .get('topics', {}).get('REPLACE_ME', {})) if use_deprecated else {}
     SUT = MQTTSubscribeConfiguration(None)
-    SUT._validate_topics_section(topic_name,
-                                 f'{section}-topics-',
-                                 configobj.ConfigObj(config_text.splitlines())['topics'][topic_name],
-                                 section_configspec=configobj.ConfigObj(
-                                     CONFIG_SPEC_TEXT.splitlines())['MQTTSubscribe']['topics']['REPLACE_ME'],
-                                 section_deprecated_options=deprecated,
-                                 error_msgs=error_msgs,
-                                 warn_msgs=warn_msgs)
+    SUT._validate_templated_subsection(topic_name,
+                                       f'{section}-topics-',
+                                       configobj.ConfigObj(config_text.splitlines())['topics'][topic_name],
+                                       section_configspec=configobj.ConfigObj(
+                                           CONFIG_SPEC_TEXT.splitlines())['MQTTSubscribe']['topics']['REPLACE_ME'],
+                                       section_deprecated_options=deprecated,
+                                       error_msgs=error_msgs,
+                                       warn_msgs=warn_msgs)
     return error_msgs, warn_msgs
 
 

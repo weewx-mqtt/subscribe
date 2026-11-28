@@ -2671,6 +2671,7 @@ def _rename_subsection(section, old_name, new_name):
 class MQTTSubscribeConfiguration(ConfigValidator):
     """ Manage the MQTTSubscribe configuration. """
 
+    root_section = 'MQTTSubscribe'
     carve_out_sections = ('weewx',)  # [[weewx]] validated semantically by ManageWeewxConfig, not the structure checker
 
     deprecated_options = {
@@ -2865,30 +2866,32 @@ class MQTTSubscribeConfiguration(ConfigValidator):
         """ The default configuration stanza. """
         return '\n'.join(self.default_config.write())
 
-    def _validate_subfield(self, parent, hierarchy, section, subsection, *,
-                           section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+    def _validate_nested_templated_subsection(self, parent, hierarchy, section, subsection, *,
+                                              section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         # pylint: disable=too-many-arguments
         subfield_deprecated_options = MQTTSubscribeConfiguration.field_deprecated_options
         self.validate(subsection,
                       hierarchy,
                       section[subsection],
-                      section_configspec=self.config_spec[self.root_section][self.topic_section_name]
-                      [self.template_section][self.template_section],
+                      section_configspec=self.config_spec[self.root_section][self.templated_section_name]
+                      [self.spec_template_name][self.spec_template_name],
                       section_deprecated_options=subfield_deprecated_options,
                       error_msgs=error_msgs,
                       warn_msgs=warn_msgs
                       )
 
-    def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs, message_section_name=None):
+    def _validate_templated_subsection(self, parent, hierarchy, section, *,
+                                       section_configspec, section_deprecated_options,
+                                       error_msgs, warn_msgs, reserved_subsection_name=None):
         # pylint: disable=too-many-arguments
-        # The message subsection name is per-topic `callback_config_name`, inheriting `[[topics]]` default (default `message`).
-        if message_section_name is None:
-            message_section_name = self.message_section_name
-        message_section_name = section.get('callback_config_name', message_section_name)
+        # The reserved subsection name is per-topic `callback_config_name`, inheriting `[[topics]]` default (default `message`).
+        if reserved_subsection_name is None:
+            reserved_subsection_name = self.reserved_subsection_name
+        reserved_subsection_name = section.get('callback_config_name', reserved_subsection_name)
         # Normalize a renamed message subsection back to `message` for schema matching.
-        section = _rename_subsection(section, message_section_name, self.message_section_name)
+        section = _rename_subsection(section, reserved_subsection_name, self.reserved_subsection_name)
         # Some fields are configured
-        if (len(section.sections) > 1) or (len(section.sections) == 1 and self.message_section_name not in section.sections):
+        if (len(section.sections) > 1) or (len(section.sections) == 1 and self.reserved_subsection_name not in section.sections):
             self.validate(parent,
                           hierarchy,
                           section,

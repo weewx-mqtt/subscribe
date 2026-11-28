@@ -21,6 +21,7 @@ from test_weewx_stubs import BaseTestClass
 test_weewx_stubs.setup_stubs()
 
 from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT
+from user.config_validate import apply_value_type_validation
 
 
 def full_spec():
@@ -538,7 +539,6 @@ class TestStructuralValidationCharacterization(BaseTestClass):
 
 class TestValueTypeValidation(BaseTestClass):
     def test_apply_value_type_validation_additional_layer(self):
-        from user.config_validate import apply_value_type_validation
         section = configobj.ConfigObj(['port = 99999', 'enable = notabool', 'keepalive = abc', 'host = x'])
         error_msgs = []
         apply_value_type_validation(section,
@@ -552,7 +552,6 @@ class TestValueTypeValidation(BaseTestClass):
         self.assertFalse(any('host' in m for m in error_msgs))
 
     def test_apply_value_type_validation_skips_sentinels_and_unknown(self):
-        from user.config_validate import apply_value_type_validation
         section = configobj.ConfigObj(['port = REPLACE_ME', 'keepalive = NOT_SET', 'other = 1'])
         error_msgs = []
         apply_value_type_validation(section, {'port': 'integer', 'keepalive': 'integer'}, error_msgs=error_msgs)
