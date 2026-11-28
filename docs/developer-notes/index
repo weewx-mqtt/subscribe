@@ -15,3 +15,24 @@ https://github.com/pyenv/pyenv#automatic-installer
 
 Install VS Code
 https://code.visualstudio.com/docs/?dv=linux64_deb
+
+## Configuration validation
+
+`MQTTSubscribeConfiguration` (`bin/user/mqttsubscribe.py`) is a thin MQTTSubscribe adapter over a
+reusable, structure-only validator, `ConfigValidator` (`bin/user/config_validate.py`).
+
+`ConfigValidator.validate(parent, hierarchy, section, *, section_configspec, section_deprecated_options,
+error_msgs, warn_msgs)` checks a configobj section against a configobj known-keys `section_configspec`
+tree plus a `section_deprecated_options` map (`deprecated_severity` `WARN`/`ERROR`, `deprecated_msg`),
+reporting unknown options/subsections, `REPLACE_ME`, and `REPLACE_ME`-template arbitrary names; no
+value/type checking and no defaults merging. Structural knobs are class attributes
+(`root_section`, `template_section`, `required_sentinel`, `message_section_name`, `topic_section_name`,
+`subfields_section_name`); `_validate_topics_section` and `_validate_subfield` are overridable hooks
+(that is how `MQTTSubscribeConfiguration` adds MQTTSubscribe's `[[topics]]` / `[[subfields]]` rules).
+
+The `stop_on_validation_errors` policy is `apply_stop_on_validation_errors(config, error_msgs, *,
+warn_msgs, read, to_bool, on_warn, on_error, raise_error, format_error)`; it is applied by callers,
+not inside `ConfigValidator.validate`. MQTTSubscribe's own `CONFIG_SPEC_TEXT`, `deprecated_options`,
+`field_deprecated_options`, `topic_as_field_*`, `default_config`/`default_stanza`, section renaming and
+`[[topics]]`/`subfields` handling remain on `MQTTSubscribeConfiguration`. Layer-2 semantic checks and
+layer-3 WeeWX/`mqttcommon` checks are separate and always raise. No user-facing behavior change.

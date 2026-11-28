@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Internal: configuration validation (`MQTTSubscribeConfiguration`) now wraps a reusable
+  `ConfigValidator` (`bin/user/config_validate.py`); the `stop_on_validation_errors` policy is
+  factored into `apply_stop_on_validation_errors`. No user-facing behavior change.
+
 - Direct logging now comes from the shared `user.mqttcommon` (API 1.3).
 - Documented how `clean_session`, `clean_start` and `clientid` affect QoS 1 and 2 messages
   across a restart.
