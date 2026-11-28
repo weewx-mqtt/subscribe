@@ -536,5 +536,28 @@ class TestStructuralValidationCharacterization(BaseTestClass):
         self.assertEqual(error_msgs, ['Unknown option, MQTTSubscribeService-nope.'])
 
 
+class TestValueTypeValidation(BaseTestClass):
+    def test_apply_value_type_validation_additional_layer(self):
+        from user.config_validate import apply_value_type_validation
+        section = configobj.ConfigObj(['port = 99999', 'enable = notabool', 'keepalive = abc', 'host = x'])
+        error_msgs = []
+        apply_value_type_validation(section,
+                                    {'port': 'integer(min=1, max=65535)', 'enable': 'boolean',
+                                     'keepalive': 'integer(min=0)', 'host': 'string'},
+                                    error_msgs=error_msgs, hierarchy='MQTTSubscribe-')
+        self.assertEqual(len(error_msgs), 3)
+        self.assertTrue(any('MQTTSubscribe-port' in m for m in error_msgs))
+        self.assertTrue(any('MQTTSubscribe-enable' in m for m in error_msgs))
+        self.assertTrue(any('MQTTSubscribe-keepalive' in m for m in error_msgs))
+        self.assertFalse(any('host' in m for m in error_msgs))
+
+    def test_apply_value_type_validation_skips_sentinels_and_unknown(self):
+        from user.config_validate import apply_value_type_validation
+        section = configobj.ConfigObj(['port = REPLACE_ME', 'keepalive = NOT_SET', 'other = 1'])
+        error_msgs = []
+        apply_value_type_validation(section, {'port': 'integer', 'keepalive': 'integer'}, error_msgs=error_msgs)
+        self.assertEqual(error_msgs, [])
+
+
 if __name__ == '__main__':
     helpers.run_tests()

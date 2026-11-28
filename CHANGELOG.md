@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- B5 (optional, separate): `apply_value_type_validation(section, typed_checks, *, error_msgs, ...)`,
+  an additional `configobj.validate.Validator`-based value-type layer on top of structural checks;
+  layer-1 unchanged; `REPLACE_ME`/`NOT_SET` skipped; not wired into `_check_deprecated_options`.
+
 - `REPLACE_ME` policy clarified: in user config it means 'must be replaced' (scalar ->
   `A value is required for ...`; `REPLACE_ME` subsection -> `A value is required for ...REPLACE_ME.`);
   in `CONFIG_SPEC_TEXT` it marks an arbitrary-name template section/key. `REPLACE_ME_TOO`

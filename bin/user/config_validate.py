@@ -14,6 +14,8 @@ hooks; defaults preserve MQTTSubscribe's original behavior.
 
 # pylint: disable=too-many-arguments
 
+from configobj import validate as configobj_validate
+
 
 class ConfigValidator():
     """ Reusable structural configuration validator. """
@@ -141,3 +143,28 @@ def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=
         for msg in error_msgs:
             if on_error is not None:
                 on_error(msg)
+
+def apply_value_type_validation(section, typed_checks, *, error_msgs, hierarchy='', validator=None, value_error_format=None):
+    """ Additional, opt-in value-type validation (configobj.validate) on top of structural checks.
+
+    typed_checks: {key: configobj.validate check string} for scalar keys in `section`.
+    Layer-1 (apply/ConfigValidator.validate) is unchanged; 'REPLACE_ME'/'NOT_SET' sentinels and
+    unknown keys are not type-checked here. Appends formatted errors; does not raise. """
+    if validator is None:
+        validator = configobj_validate.Validator()
+    if value_error_format is None:
+        def value_error_format(key, value, check, error):  # noqa: E306
+            return f"Invalid value for {hierarchy}{key}: {value!r} ({check}): {error}"
+    for key, check in typed_checks.items():
+        if key in section and key not in section.sections:
+            value = section[key]
+            if value in ('REPLACE_ME', 'NOT_SET'):
+                continue
+            try:
+                validator.check(check, value)
+            except (configobj_validate.VdtTypeError,
+                    configobj_validate.VdtValueError,
+                    configobj_validate.VdtMissingValue,
+                    configobj_validate.VdtParamError,
+                    configobj_validate.VdtUnknownCheckError) as error:
+                error_msgs.append(value_error_format(key, value, check, error))
