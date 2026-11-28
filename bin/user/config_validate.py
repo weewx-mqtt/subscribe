@@ -120,10 +120,21 @@ class ConfigValidator():
 
     def _validate_subfield(self, parent, hierarchy, section, subsection, *,
                            section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        """ Hook for parent == subfields_section_name; default no-op. """
+        """ Hook: called by `_validate_unknown_subsection` when `parent == self.subfields_section_name`
+        for a subsection not in `section_configspec`, not `required_sentinel`, and not in
+        `self.carve_out_sections`, before the `template_section`/unknown-option fallback.
+        `subsection` is an arbitrary subfield name; `section[subsection]` is its body.
+        Append to `error_msgs`/`warn_msgs` or call `self.validate(...)`. Default no-op. """
 
     def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs, message_section_name=None):
-        """ Hook for topic subsections; default no-op. """
+        """ Hook: called by `_validate_sections` for each `subsection` when
+        `parent == self.topic_section_name and subsection != self.message_section_name`
+        (arbitrary topic/field names; `subsection == self.required_sentinel` handled first).
+        `section_configspec` is `section_configspec[self.template_section]`; `section_deprecated_options`
+        is `...get(self.template_section, {})`. `message_section_name` = `section.get('callback_config_name',
+        inherited)`, inherited `message_section_name` (already from `[[topics]]`, default `self.message_section_name`).
+        `parent`=subsection; `hierarchy` already has `<parent-topics-name>-`. Append or `self.validate(...)`.
+        Default no-op. """
 
 
 def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=lambda c: c.get('stop_on_validation_errors', False),

@@ -50,3 +50,34 @@ layer-3 WeeWX/`mqttcommon` checks are separate and always raise. No user-facing 
 - **`REPLACE_ME_TOO`** — second `[[topics]]` example in `CONFIG_SPEC_TEXT`; documentation only, not checked.
 - **`NOT_SET`** — doc-only default for `conversion_func`, `expires_after`, `units`; not the `REPLACE_ME`
   sentinel; runtime `mqttcommon` `_none_as_unset`/`_empty_as_unset` handle 'none'/empty separately.
+
+## `ConfigValidator` hooks
+
+Overridable; defaults preserve behavior. Called by `_validate_sections` / `_validate_unknown_subsection`
+with `(parent, hierarchy, section, ...)`, keyword-only `section_configspec`, `section_deprecated_options`,
+`error_msgs`, `warn_msgs`. `hierarchy` is `root-<sub>-...-`. You append messages and/or call `self.validate`.
+
+- **`_validate_topics_section(parent, hierarchy, section, *, section_configspec, section_deprecated_options,
+  error_msgs, warn_msgs, message_section_name=None)`.** Called for each `subsection` when
+  `parent == self.topic_section_name and subsection != self.message_section_name` (i.e. `[[topics]]` topic
+  names; `REPLACE_ME` `required_sentinel` handled first; `message` sibling handled separately). `parent` =
+  the topic name. `section_configspec` = `section_configspec[self.template_section]`; `section_deprecated_options`
+  = `...get(self.template_section, {})`. `message_section_name` = `section.get('callback_config_name',
+  inherited)`; inherited = passed `message_section_name` or `self.message_section_name`, and `[[topics]]`-level
+  `callback_config_name`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection` renamed
+  `message` back to `message`, then `(len(section.sections)>1) or (len==1 and message not in...)` ->
+  `self.validate(...section_configspec...)`, else **topic-as-field** `self.topic_as_field_config_spec` +
+  `self.topic_as_field_deprecated_options`.
+- **`_validate_subfield(parent, hierarchy, section, subsection, *, section_configspec, section_deprecated_options,
+  error_msgs, warn_msgs)`.** Called when `parent == self.subfields_section_name`, `subsection` unknown, not
+  `carve_out_sections`, before `template_section`/unknown-option fallback. `subsection` = arbitrary subfield
+  name; `section[subsection]`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `self.validate(...,
+  section_configspec=self.config_spec[root_section][topic_section_name][template_section][template_section],
+  section_deprecated_options=field_deprecated_options)`.
+- **`_validate_unknown_subsection(...)`.** Generic; honors `carve_out_sections`, `subfields_section_name` ->
+  `_validate_subfield`, `template_section`, `section_deprecated_options`, `Unknown option, <hierarchy><sub>.`.
+- **`_check_items` / `_log_deprecated_option`.** known-key + `required_sentinel` + deprecated; `deprecated_severity`.
+- **Knobs** `root_section`, `template_section`, `required_sentinel`, `message_section_name`, `topic_section_name`,
+  `subfields_section_name`, `carve_out_sections`. (`callback_config_name` key name is `callback_config_name`.)
+
+Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, separate from hooks.
