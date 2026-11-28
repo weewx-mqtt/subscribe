@@ -439,6 +439,18 @@ class TestStructuralValidationCharacterization(BaseTestClass):
 ''')
         self.assertEqual(error_msgs, [])
 
+    def test_topics_level_callback_config_name_inherited(self):
+        # B3-4b: [[topics]]-level callback_config_name applies to topics; renamed message section validated
+        error_msgs, _w = self._validate('''
+[MQTTSubscribe]
+    [[topics]]
+        callback_config_name = foo
+        [[[t]]]
+            [[[[foo]]]]
+                type = json
+''')
+        self.assertEqual(error_msgs, [])
+
     def test_weewx_subsection_is_carved_out(self):
         # [[weewx]] is read at runtime and checked semantically by ManageWeewxConfig; not 'unknown'
         error_msgs, warn_msgs = self._validate('''

@@ -77,7 +77,8 @@ class ConfigValidator():
                                               section_configspec=section_configspec[self.template_section],
                                               section_deprecated_options=section_deprecated_options.get(self.template_section, {}),
                                               error_msgs=error_msgs,
-                                              warn_msgs=warn_msgs)
+                                              warn_msgs=warn_msgs,
+                                              message_section_name=section.get('callback_config_name', self.message_section_name))
             elif subsection not in section_configspec.sections:
                 self._validate_unknown_subsection(parent, hierarchy, section, subsection,
                                                   section_configspec=section_configspec,
@@ -119,7 +120,7 @@ class ConfigValidator():
                            section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         """ Hook for parent == subfields_section_name; default no-op. """
 
-    def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+    def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs, message_section_name=None):
         """ Hook for topic subsections; default no-op. """
 
 
