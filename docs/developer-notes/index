@@ -57,34 +57,95 @@ layer-3 WeeWX/`mqttcommon` checks are separate and always raise. No user-facing 
 
 ## `ConfigValidator` hooks
 
-Overridable; defaults preserve behavior. Called by `_validate_sections` / `_validate_unknown_subsection`
-with `(parent, hierarchy, section, ...)`, keyword-only `section_configspec`, `section_deprecated_options`,
-`error_msgs`, `warn_msgs`. `hierarchy` is `root-<sub>-...-`. You append messages and/or call `self.validate`.
+The validator walks the config tree one section at a time. For each section it checks the scalar
+keys against the spec, then sends each subsection down one of four paths:
 
-- **`_validate_templated_subsection(parent, hierarchy, section, *, section_configspec,
-  section_deprecated_options, error_msgs, warn_msgs, reserved_subsection_name=None)`.** Called for each
-  `subsection` when `parent == self.templated_section_name and subsection != self.reserved_subsection_name`
-  (user-chosen subsection names, e.g. `[[topics]]` topic names; `REPLACE_ME` `required_sentinel` handled
-  first; the reserved subsection handled separately). `parent` = the subsection name. `section_configspec` =
-  `section_configspec[self.spec_template_name]`; `section_deprecated_options`
-  = `...get(self.spec_template_name, {})`. `reserved_subsection_name` = the reserved name after any
-  override from the enclosing section's `reserved_subsection_key`. **Base no-op.** `MQTTSubscribeConfiguration` overrides: `_rename_subsection`
-  renamed `message` back to `message`, then `(len(section.sections)>1) or (len==1 and message not in...)` ->
-  `self.validate(...section_configspec...)`, else **topic-as-field** `self.topic_as_field_config_spec` +
-  `self.topic_as_field_deprecated_options`.
-- **`_validate_nested_templated_subsection(parent, hierarchy, section, subsection, *,
-  section_configspec, section_deprecated_options, error_msgs, warn_msgs)`.** Called when
-  `parent == self.nested_templated_section_name`, `subsection` unknown, not `carve_out_sections`, before
-  the `spec_template_name`/unknown-option fallback. `subsection` = user-chosen name; `section[subsection]`.
-  **Base no-op.** `MQTTSubscribeConfiguration` overrides: `self.validate(...,
-  section_configspec=self.config_spec[root_section][templated_section_name][spec_template_name][spec_template_name],
-  section_deprecated_options=field_deprecated_options)`.
-- **`_validate_unknown_subsection(...)`.** Generic; honors `carve_out_sections`,
-  `nested_templated_section_name` -> `_validate_nested_templated_subsection`, `spec_template_name`,
-  `section_deprecated_options`, `Unknown option, <hierarchy><sub>.`.
-- **`_check_items` / `_log_deprecated_option`.** known-key + `required_sentinel` + deprecated; `deprecated_severity`.
-- **Knobs** `root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
-  `reserved_subsection_name`, `reserved_subsection_key`, `nested_templated_section_name`,
-  `carve_out_sections`. `None` means the extension has no such section.
+| subsection | condition | path |
+| --- | --- | --- |
+| named `REPLACE_ME` | always | error: `A value is required for ...` |
+| any | this section is `templated_section_name`, and the name is not `reserved_subsection_name` | `_validate_templated_subsection` |
+| unknown | name not in `section_configspec` | `_validate_unknown_subsection` |
+| known | name in `section_configspec` | `self.validate(...)` with that spec node |
+
+`_validate_unknown_subsection` then:
+
+| condition | path |
+| --- | --- |
+| name in `carve_out_sections` | nothing (checked elsewhere, semantically) |
+| this section is `nested_templated_section_name` | `_validate_nested_templated_subsection` |
+| `section_configspec` has a `REPLACE_ME` subsection | `self.validate(...)` against that template |
+| otherwise | error: `Unknown option, ...` |
+
+The two hooks exist because two levels of the tree have user-chosen names, and each level needs a
+different spec:
+
+```text
+[MQTTSubscribe]
+    [[topics]]                        templated_section_name
+        [[[message]]]                 reserved_subsection_name: normal spec path
+        [[[weather/outTemp]]]         -> _validate_templated_subsection
+            [[[[message]]]]           reserved again, per topic
+            [[[[outTemp]]]]           field: spec template, no hook
+                [[[[[subfields]]]]]   nested_templated_section_name
+                    [[[[[[total]]]]]] -> _validate_nested_templated_subsection
+```
+
+Both hooks receive `parent` = the name of the section being validated, **not** the name of its
+parent, plus keyword-only `section_configspec`, `section_deprecated_options`, `error_msgs`,
+`warn_msgs`. `hierarchy` is the `root-<sub>-...-` prefix already built for that section. Append
+messages and/or call `self.validate(...)`.
+
+### `_validate_templated_subsection(...)`
+
+```python
+_validate_templated_subsection(parent, hierarchy, section, *,
+                               section_configspec, section_deprecated_options,
+                               error_msgs, warn_msgs, reserved_subsection_name=None)
+```
+
+Called once per child of `templated_section_name`, except the reserved one.
+
+- `parent` — the child's name (e.g. `weather/outTemp`).
+- `section` — the child's body.
+- `section_configspec` — the spec node describing one child (`...['topics']['REPLACE_ME']`).
+- `section_deprecated_options` — the deprecated map for that node.
+- `reserved_subsection_name` — the reserved name for this child, resolved from
+  `reserved_subsection_key` on the enclosing section, so a child can rename its own reserved
+  subsection.
+
+`MQTTSubscribeConfiguration` renames a per-topic message subsection back to `message`, then picks
+between the normal spec and its topic-as-field spec.
+
+Default: no-op — the child is not checked at all.
+
+### `_validate_nested_templated_subsection(...)`
+
+```python
+_validate_nested_templated_subsection(parent, hierarchy, section, subsection, *,
+                                      section_configspec, section_deprecated_options,
+                                      error_msgs, warn_msgs)
+```
+
+Called once per *unknown* child of `nested_templated_section_name`. Without the hook the generic
+fallback would check the child against the spec's own `REPLACE_ME` node, which is not the schema
+the extension wants.
+
+- `parent` — the enclosing section's name (`subfields`).
+- `subsection` — the child's name (e.g. `total`).
+- `section` — the enclosing section; `section[subsection]` is the child.
+- `section_configspec` — the spec of the enclosing section.
+- `section_deprecated_options` — the deprecated map for the enclosing section.
+
+`MQTTSubscribeConfiguration` checks the child against the *field* spec, which is the schema it
+wants for a subfield.
+
+Default: no-op.
+
+The remaining helpers are generic: `_validate_unknown_subsection` (dispatch above), `_check_items`
+(known key, `required_sentinel`, deprecated) and `_log_deprecated_option` (`deprecated_severity`).
+
+**Knobs** `root_section`, `spec_template_name`, `required_sentinel`, `templated_section_name`,
+`reserved_subsection_name`, `reserved_subsection_key`, `nested_templated_section_name`,
+`carve_out_sections`. `None` means the extension has no such section.
 
 Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, separate from hooks.

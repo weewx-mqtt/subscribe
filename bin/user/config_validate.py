@@ -129,24 +129,20 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
 
     def _validate_nested_templated_subsection(self, parent, hierarchy, section, subsection, *,
                                               section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        """ Hook: called by `_validate_unknown_subsection` when
-        `parent == self.nested_templated_section_name` for a subsection not in `section_configspec`,
-        not `required_sentinel`, and not in `self.carve_out_sections`, before the
-        `spec_template_name`/unknown-option fallback. `subsection` is a user-chosen name;
-        `section[subsection]` is its body. Append to `error_msgs`/`warn_msgs` or call
-        `self.validate(...)`. Default no-op. """
+        """ Hook: an unknown child of `nested_templated_section_name`.
+
+        `subsection` is the child's name, `section[subsection]` its body. Append messages and/or
+        call `self.validate(...)`. Default: no-op. See docs/developer-notes "ConfigValidator hooks". """
 
     def _validate_templated_subsection(self, parent, hierarchy, section, *,
                                        section_configspec, section_deprecated_options,
                                        error_msgs, warn_msgs, reserved_subsection_name=None):
-        """ Hook: called by `_validate_sections` for each `subsection` when
-        `parent == self.templated_section_name and subsection != self.reserved_subsection_name`
-        (user-chosen subsection names; `subsection == self.required_sentinel` handled first).
-        `section_configspec` is `section_configspec[self.spec_template_name]`; `section_deprecated_options`
-        is `...get(self.spec_template_name, {})`. `reserved_subsection_name` is the reserved name after
-        any override from the enclosing section's `reserved_subsection_key`. `parent` = `subsection`;
-        `hierarchy` already ends with `<templated section name>-`. Append to `error_msgs`/`warn_msgs`
-        or call `self.validate(...)`. Default no-op. """
+        """ Hook: a child of `templated_section_name`, other than the reserved one.
+
+        `parent` is the child's name, `section` its body, `section_configspec` the spec node that
+        describes one child. `reserved_subsection_name` is the reserved name for this child.
+        Append messages and/or call `self.validate(...)`. Default: no-op.
+        See docs/developer-notes "ConfigValidator hooks". """
 
 
 def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=lambda c: c.get('stop_on_validation_errors', False),
