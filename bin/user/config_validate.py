@@ -118,3 +118,22 @@ class ConfigValidator():
 
     def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         """ Hook for topic subsections; default no-op. """
+
+
+def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=lambda c: c.get('stop_on_validation_errors', False),
+                                    to_bool=bool, on_warn=None, on_error=None, raise_error=ValueError, format_error=str):
+    """ Apply the 'stop_on_validation_errors' policy to validation output.
+
+    warn_msgs are passed to on_warn. If error_msgs and the stop flag read from
+    config is truthy, raise raise_error(format_error(joined_errors)); otherwise
+    each error is passed to on_error. to_bool converts the read stop flag. """
+    for msg in (warn_msgs or []):
+        if on_warn is not None:
+            on_warn(msg)
+
+    if error_msgs:
+        if to_bool(read(config)):
+            raise raise_error(format_error('\n'.join(error_msgs)))
+        for msg in error_msgs:
+            if on_error is not None:
+                on_error(msg)

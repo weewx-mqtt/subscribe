@@ -573,7 +573,7 @@ if user_root is not None:
     sys.path.append(user_root + '/..')
 
 from user import mqttcommon
-from user.config_validate import ConfigValidator
+from user.config_validate import ConfigValidator, apply_stop_on_validation_errors
 
 import weeutil
 import weeutil.logger
@@ -2114,14 +2114,14 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
                                              error_msgs=error_msgs,
                                              warn_msgs=warn_msgs)
 
-        for msg in warn_msgs:
-            self.logger.info(32015, MQTTSubscriber.log_messages[32015].format(msg=msg))
-        if len(error_msgs) > 0:
-            if not to_bool(service_dict.get('stop_on_validation_errors', False)):
-                for msg in error_msgs:
-                    self.logger.info(32016, MQTTSubscriber.log_messages[32016].format(msg=msg))
-            else:
-                raise ValueError(MQTTSubscriber.log_messages[39004].format(error_msgs='\n'.join(error_msgs)))
+        apply_stop_on_validation_errors(service_dict, error_msgs,
+                                        warn_msgs=warn_msgs,
+                                        read=lambda cfg: cfg.get('stop_on_validation_errors', False),
+                                        to_bool=to_bool,
+                                        on_warn=lambda msg: self.logger.info(32015, MQTTSubscriber.log_messages[32015].format(msg=msg)),
+                                        on_error=lambda msg: self.logger.info(32016, MQTTSubscriber.log_messages[32016].format(msg=msg)),
+                                        raise_error=ValueError,
+                                        format_error=lambda joined: MQTTSubscriber.log_messages[39004].format(error_msgs=joined))
 
     @property
     def queues(self):
