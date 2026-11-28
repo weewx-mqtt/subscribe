@@ -2852,84 +2852,24 @@ class MQTTSubscribeConfiguration(ConfigValidator):
         """ The default configuration stanza. """
         return '\n'.join(self.default_config.write())
 
-    def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        """ Validate a MQTTSubscribe configuration."""
+    def _validate_subfield(self, parent, hierarchy, section, subsection, *,
+                           section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         # pylint: disable=too-many-arguments
-        hierarchy += f"{parent}-"
-        for key, value in section.items():
-            if key in section.sections:
-                if key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
-                    self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
-                continue
-
-            self._check_items(key, value, hierarchy,
-                              section_configspec=section_configspec,
-                              section_deprecated_options=section_deprecated_options,
-                              error_msgs=error_msgs,
-                              warn_msgs=warn_msgs)
-
-        self._validate_sections(parent, hierarchy, section,
-                                section_configspec=section_configspec,
-                                section_deprecated_options=section_deprecated_options,
-                                error_msgs=error_msgs,
-                                warn_msgs=warn_msgs)
-
-    def _validate_sections(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        # pylint: disable=too-many-arguments
-        for subsection in section.sections:
-            if subsection == 'REPLACE_ME':
-                error_msgs.append(f"A value is required for {hierarchy}{subsection}.")
-            elif parent == 'topics' and subsection != 'message':
-                self._validate_topics_section(subsection,
-                                              hierarchy,
-                                              section[subsection],
-                                              section_configspec=section_configspec["REPLACE_ME"],
-                                              section_deprecated_options=section_deprecated_options.get("REPLACE_ME", {}),
-                                              error_msgs=error_msgs,
-                                              warn_msgs=warn_msgs)
-            elif subsection not in section_configspec.sections:
-                self._validate_unknown_subsection(parent, hierarchy, section, subsection,
-                                                  section_configspec=section_configspec,
-                                                  section_deprecated_options=section_deprecated_options,
-                                                  error_msgs=error_msgs,
-                                                  warn_msgs=warn_msgs)
-            else:
-                self.validate(subsection,
-                              hierarchy,
-                              section[subsection],
-                              section_configspec=section_configspec[subsection],
-                              section_deprecated_options=section_deprecated_options.get(subsection, {}),
-                              error_msgs=error_msgs,
-                              warn_msgs=warn_msgs)
-
-    def _validate_unknown_subsection(self, parent, hierarchy, section, subsection, *,
-                                     section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        # pylint: disable=too-many-arguments
-        if parent == 'subfields':
-            subfield_deprecated_options = MQTTSubscribeConfiguration.field_deprecated_options
-            self.validate(subsection,
-                          hierarchy,
-                          section[subsection],
-                          section_configspec=self.config_spec['MQTTSubscribe']['topics']['REPLACE_ME']["REPLACE_ME"],
-                          section_deprecated_options=subfield_deprecated_options,
-                          error_msgs=error_msgs,
-                          warn_msgs=warn_msgs
-                          )
-        elif "REPLACE_ME" in section_configspec.sections:
-            self.validate(subsection,
-                          hierarchy,
-                          section[subsection],
-                          section_configspec=section_configspec["REPLACE_ME"],
-                          section_deprecated_options=section_deprecated_options.get("REPLACE_ME", {}),
-                          error_msgs=error_msgs,
-                          warn_msgs=warn_msgs)
-        elif subsection not in section_deprecated_options:
-            error_msgs.append(f"Unknown option, {hierarchy}{subsection}.")
+        subfield_deprecated_options = MQTTSubscribeConfiguration.field_deprecated_options
+        self.validate(subsection,
+                      hierarchy,
+                      section[subsection],
+                      section_configspec=self.config_spec[self.root_section][self.topic_section_name]
+                      [self.template_section][self.template_section],
+                      section_deprecated_options=subfield_deprecated_options,
+                      error_msgs=error_msgs,
+                      warn_msgs=warn_msgs
+                      )
 
     def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         # pylint: disable=too-many-arguments
         # Some fields are configured
-        if (len(section.sections) > 1) or (len(section.sections) == 1 and 'message' not in section.sections):
+        if (len(section.sections) > 1) or (len(section.sections) == 1 and self.message_section_name not in section.sections):
             self.validate(parent,
                           hierarchy,
                           section,

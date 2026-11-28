@@ -8,14 +8,44 @@
 Reusable core extracted from MQTTSubscribeConfiguration. Checks a configobj
 section tree against a configobj 'configspec' known-keys tree plus a
 deprecated-options map, accumulating error_msgs/warn_msgs. No value/type
-checking, no defaults merging, no MQTTSubscribe-specific knowledge.
+checking, no defaults merging. Subclasses supply any extension-specific
+hooks; defaults preserve MQTTSubscribe's original behavior.
 """
 
-# pylint: disable=too-few-public-methods
+# pylint: disable=too-many-arguments
 
 
 class ConfigValidator():
     """ Reusable structural configuration validator. """
+
+    # Structural knobs; subclasses override. Defaults preserve original behavior.
+    root_section = 'MQTTSubscribe'       # root section name used when resolving specs
+    template_section = 'REPLACE_ME'      # arbitrary-name template section in the spec
+    required_sentinel = 'REPLACE_ME'     # value/section name meaning "must be replaced"
+    message_section_name = 'message'     # message subsection name
+    topic_section_name = 'topics'        # topics section name
+    subfields_section_name = 'subfields'  # array subfields section name
+
+    def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        """ Validate a configuration section."""
+        hierarchy += f"{parent}-"
+        for key, value in section.items():
+            if key in section.sections:
+                if key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
+                    self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
+                continue
+
+            self._check_items(key, value, hierarchy,
+                              section_configspec=section_configspec,
+                              section_deprecated_options=section_deprecated_options,
+                              error_msgs=error_msgs,
+                              warn_msgs=warn_msgs)
+
+        self._validate_sections(parent, hierarchy, section,
+                                section_configspec=section_configspec,
+                                section_deprecated_options=section_deprecated_options,
+                                error_msgs=error_msgs,
+                                warn_msgs=warn_msgs)
 
     @staticmethod
     def _log_deprecated_option(option, section_deprecated_options, error_msgs, warn_msgs):
@@ -25,13 +55,66 @@ class ConfigValidator():
             error_msgs.append(section_deprecated_options[option]['deprecated_msg'])
 
     def _check_items(self, key, value, hierarchy, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        # pylint: disable=too-many-arguments
         if key not in section_configspec:
             if key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
                 self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
             else:
                 error_msgs.append(f"Unknown option, {hierarchy}{key}.")
-        elif value == 'REPLACE_ME':
+        elif value == self.required_sentinel:
             error_msgs.append(f"A value is required for {hierarchy}{key}.")
         elif key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
             self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
+
+    def _validate_sections(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        for subsection in section.sections:
+            if subsection == self.required_sentinel:
+                error_msgs.append(f"A value is required for {hierarchy}{subsection}.")
+            elif parent == self.topic_section_name and subsection != self.message_section_name:
+                self._validate_topics_section(subsection,
+                                              hierarchy,
+                                              section[subsection],
+                                              section_configspec=section_configspec[self.template_section],
+                                              section_deprecated_options=section_deprecated_options.get(self.template_section, {}),
+                                              error_msgs=error_msgs,
+                                              warn_msgs=warn_msgs)
+            elif subsection not in section_configspec.sections:
+                self._validate_unknown_subsection(parent, hierarchy, section, subsection,
+                                                  section_configspec=section_configspec,
+                                                  section_deprecated_options=section_deprecated_options,
+                                                  error_msgs=error_msgs,
+                                                  warn_msgs=warn_msgs)
+            else:
+                self.validate(subsection,
+                              hierarchy,
+                              section[subsection],
+                              section_configspec=section_configspec[subsection],
+                              section_deprecated_options=section_deprecated_options.get(subsection, {}),
+                              error_msgs=error_msgs,
+                              warn_msgs=warn_msgs)
+
+    def _validate_unknown_subsection(self, parent, hierarchy, section, subsection, *,
+                                     section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        if parent == self.subfields_section_name:
+            self._validate_subfield(parent, hierarchy, section, subsection,
+                                    section_configspec=section_configspec,
+                                    section_deprecated_options=section_deprecated_options,
+                                    error_msgs=error_msgs,
+                                    warn_msgs=warn_msgs)
+            return
+        if self.template_section in section_configspec.sections:
+            self.validate(subsection,
+                          hierarchy,
+                          section[subsection],
+                          section_configspec=section_configspec[self.template_section],
+                          section_deprecated_options=section_deprecated_options.get(self.template_section, {}),
+                          error_msgs=error_msgs,
+                          warn_msgs=warn_msgs)
+        elif subsection not in section_deprecated_options:
+            error_msgs.append(f"Unknown option, {hierarchy}{subsection}.")
+
+    def _validate_subfield(self, parent, hierarchy, section, subsection, *,
+                           section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        """ Hook for parent == subfields_section_name; default no-op. """
+
+    def _validate_topics_section(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        """ Hook for topic subsections; default no-op. """
