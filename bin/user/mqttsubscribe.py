@@ -573,6 +573,7 @@ if user_root is not None:
     sys.path.append(user_root + '/..')
 
 from user import mqttcommon
+from user.config_validate import ConfigValidator
 
 import weeutil
 import weeutil.logger
@@ -2656,7 +2657,7 @@ class MQTTSubscribeDriverConfEditor(weewx.drivers.AbstractConfEditor):  # pragma
             print("")
             self._configure(section[key], settings[key])
 
-class MQTTSubscribeConfiguration():
+class MQTTSubscribeConfiguration(ConfigValidator):
     """ Manage the MQTTSubscribe configuration. """
 
     deprecated_options = {
@@ -2872,25 +2873,6 @@ class MQTTSubscribeConfiguration():
                                 section_deprecated_options=section_deprecated_options,
                                 error_msgs=error_msgs,
                                 warn_msgs=warn_msgs)
-
-    @staticmethod
-    def _log_deprecated_option(option, section_deprecated_options, error_msgs, warn_msgs):
-        if section_deprecated_options[option]['deprecated_severity'] == 'WARN':
-            warn_msgs.append(section_deprecated_options[option]['deprecated_msg'])
-        else:
-            error_msgs.append(section_deprecated_options[option]['deprecated_msg'])
-
-    def _check_items(self, key, value, hierarchy, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
-        # pylint: disable=too-many-arguments
-        if key not in section_configspec:
-            if key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
-                self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
-            else:
-                error_msgs.append(f"Unknown option, {hierarchy}{key}.")
-        elif value == 'REPLACE_ME':
-            error_msgs.append(f"A value is required for {hierarchy}{key}.")
-        elif key in section_deprecated_options and 'deprecated_msg' in section_deprecated_options[key]:
-            self._log_deprecated_option(key, section_deprecated_options, error_msgs, warn_msgs)
 
     def _validate_sections(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         # pylint: disable=too-many-arguments
