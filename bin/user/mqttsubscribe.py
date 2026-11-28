@@ -2660,6 +2660,8 @@ class MQTTSubscribeDriverConfEditor(weewx.drivers.AbstractConfEditor):  # pragma
 class MQTTSubscribeConfiguration(ConfigValidator):
     """ Manage the MQTTSubscribe configuration. """
 
+    carve_out_sections = ('weewx',)  # [[weewx]] validated semantically by ManageWeewxConfig, not the structure checker
+
     deprecated_options = {
         'overlap': {
             # Removed in 2.0.0

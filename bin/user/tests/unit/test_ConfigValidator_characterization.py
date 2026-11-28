@@ -415,6 +415,25 @@ class TestStructuralValidationCharacterization(BaseTestClass):
 
     # ---- message section -------------------------------------------------
 
+    def test_weewx_subsection_is_carved_out(self):
+        # [[weewx]] is read at runtime and checked semantically by ManageWeewxConfig; not 'unknown'
+        error_msgs, warn_msgs = self._validate('''
+[MQTTSubscribe]
+    [[weewx]]
+        [[[observations]]]
+            myobs = mygroup
+        [[[units]]]
+            [[[[foo]]]]
+                unit_system = us
+                group = g
+    [[topics]]
+        [[[t]]]
+            [[[[message]]]]
+                type = json
+''')
+        self.assertEqual(error_msgs, [])
+        self.assertEqual(warn_msgs, [])
+
     def test_message_subsection_of_topic_not_treated_as_topic(self):
         # a topic's [[[[message]]]] is not a field; it is validated against the message spec
         error_msgs, _warn_msgs = self._validate('''

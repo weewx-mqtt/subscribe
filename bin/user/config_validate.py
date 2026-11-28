@@ -25,6 +25,7 @@ class ConfigValidator():
     message_section_name = 'message'     # message subsection name
     topic_section_name = 'topics'        # topics section name
     subfields_section_name = 'subfields'  # array subfields section name
+    carve_out_sections = ()               # subsection names not structurally checked (semantic checks elsewhere)
 
     def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         """ Validate a configuration section."""
@@ -94,6 +95,8 @@ class ConfigValidator():
 
     def _validate_unknown_subsection(self, parent, hierarchy, section, subsection, *,
                                      section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+        if subsection in self.carve_out_sections:
+            return
         if parent == self.subfields_section_name:
             self._validate_subfield(parent, hierarchy, section, subsection,
                                     section_configspec=section_configspec,

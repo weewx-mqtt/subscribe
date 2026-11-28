@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- `[[weewx]]` is no longer reported as an unknown option; it is validated semantically by
+  `ManageWeewxConfig` (`119001-119003`: missing `group`, missing `unit_system`, invalid unit
+  system). Structural checking is carved out via `ConfigValidator.carve_out_sections`.
+
 - `stop_on_validation_errors` default is now explicitly `false` everywhere: `CONFIG_SPEC_TEXT`,
   `install.py`, generated `mqttsubscribe.example.conf`, runtime fallback, docs. Previously the
   shipped value and `CONFIG_SPEC_TEXT` were `true` while the runtime default was `false`.
