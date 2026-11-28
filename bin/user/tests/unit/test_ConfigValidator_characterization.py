@@ -415,8 +415,8 @@ class TestStructuralValidationCharacterization(BaseTestClass):
 
     # ---- message section -------------------------------------------------
 
-    def test_callback_config_name_renamed_message_section_is_unknown_field(self):
-        # runtime TopicManager reads [[[foo]]]] (callback_config_name=foo); structural check treats it as a field
+    def test_callback_config_name_renamed_message_section(self):
+        # B3-3: per-topic callback_config_name=foo; [[[[foo]]]] is the message section, validated as message
         error_msgs, _w = self._validate('''
 [MQTTSubscribe]
     [[topics]]
@@ -425,7 +425,7 @@ class TestStructuralValidationCharacterization(BaseTestClass):
             [[[[foo]]]]
                 type = json
 ''')
-        self.assertEqual(error_msgs, ['Unknown option, MQTTSubscribe-topics-t-foo.'])
+        self.assertEqual(error_msgs, [])
 
     def test_callback_config_name_renamed_but_message_still_ok_structurally(self):
         # structurally OK, but runtime TopicManager would read 'foo', not 'message' (MessageCallbackProvider 49001 later)
