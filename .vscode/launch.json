@@ -106,14 +106,15 @@
                 //"--enable", "true",
                 //"--top-level",
                 "--validate",
+                //"--print-configspec", "${workspaceFolder}/tmp/configspec.conf",
 
                 // "--add-from", "${workspaceFolder}/devtools/smoketest.archive.conf",
                 //"--replace-with", "/home/richbell/mqttsubscribe.driver.conf",
                 //"--update-from", "${workspaceFolder}/devtools/smoketest.archive.conf",
 
                 //"--conf", "${workspaceFolder}/mqttsubscribe.example.conf",
-                "--conf", "${workspaceFolder}/tmp/debug.conf",
-                //"--conf", "/home/richbell/weewx-data/weewx.conf",
+                //"--conf", "${workspaceFolder}/tmp/debug.conf",
+                "--conf", "${userHome}/weewx-data/weewx.conf",
                 //"--conf", "/home/fork.weewx/weewx.debug.conf"
                 //"--output", "${workspaceFolder}/tmp/temp.conf",
                 //"--no-backup",
