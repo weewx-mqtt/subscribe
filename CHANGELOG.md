@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- `REPLACE_ME` policy clarified: in user config it means 'must be replaced' (scalar ->
+  `A value is required for ...`; `REPLACE_ME` subsection -> `A value is required for ...REPLACE_ME.`);
+  in `CONFIG_SPEC_TEXT` it marks an arbitrary-name template section/key. `REPLACE_ME_TOO`
+  (second `[[topics]]` example) and `NOT_SET` are documentation defaults, not checked sentinels;
+  `name = REPLACE_ME`/`type = REPLACE_ME` are `CONFIG_SPEC_TEXT` defaults and don't trip checks on real config.
+
 - `[[weewx]]` is no longer reported as an unknown option; it is validated semantically by
   `ManageWeewxConfig` (`119001-119003`: missing `group`, missing `unit_system`, invalid unit
   system). Structural checking is carved out via `ConfigValidator.carve_out_sections`.

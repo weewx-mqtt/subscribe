@@ -36,3 +36,17 @@ not inside `ConfigValidator.validate`. MQTTSubscribe's own `CONFIG_SPEC_TEXT`, `
 `field_deprecated_options`, `topic_as_field_*`, `default_config`/`default_stanza`, section renaming and
 `[[topics]]`/`subfields` handling remain on `MQTTSubscribeConfiguration`. Layer-2 semantic checks and
 layer-3 WeeWX/`mqttcommon` checks are separate and always raise. No user-facing behavior change.
+
+## `REPLACE_ME`, `REPLACE_ME_TOO`, `NOT_SET`
+
+`CONFIG_SPEC_TEXT` sentinels (see `ConfigValidator.required_sentinel`, `template_section`):
+
+- **`REPLACE_ME`** — in real user config, `value == 'REPLACE_ME'` -> `A value is required for <hierarchy><key>.`;
+  a `REPLACE_ME` subsection -> `A value is required for <hierarchy>REPLACE_ME.`. In `CONFIG_SPEC_TEXT`, a
+  scalar `REPLACE_ME` default and a `REPLACE_ME` *section* name mark an arbitrary-name template (e.g. a topic,
+  field, subfield, `messages` id, `conversion` key); `REPLACE_ME in section_configspec.sections` then validates
+  arbitrary-named subsections against it. `name = REPLACE_ME` / `type = REPLACE_ME` are `CONFIG_SPEC_TEXT`
+  defaults only; they don't trip checks on actual config. No `configobj.validate`-style typed defaults.
+- **`REPLACE_ME_TOO`** — second `[[topics]]` example in `CONFIG_SPEC_TEXT`; documentation only, not checked.
+- **`NOT_SET`** — doc-only default for `conversion_func`, `expires_after`, `units`; not the `REPLACE_ME`
+  sentinel; runtime `mqttcommon` `_none_as_unset`/`_empty_as_unset` handle 'none'/empty separately.
