@@ -415,6 +415,30 @@ class TestStructuralValidationCharacterization(BaseTestClass):
 
     # ---- message section -------------------------------------------------
 
+    def test_callback_config_name_renamed_message_section_is_unknown_field(self):
+        # runtime TopicManager reads [[[foo]]]] (callback_config_name=foo); structural check treats it as a field
+        error_msgs, _w = self._validate('''
+[MQTTSubscribe]
+    [[topics]]
+        [[[t]]]
+            callback_config_name = foo
+            [[[[foo]]]]
+                type = json
+''')
+        self.assertEqual(error_msgs, ['Unknown option, MQTTSubscribe-topics-t-foo-type.'])
+
+    def test_callback_config_name_renamed_but_message_still_ok_structurally(self):
+        # structurally OK, but runtime TopicManager would read 'foo', not 'message' (MessageCallbackProvider 49001 later)
+        error_msgs, _w = self._validate('''
+[MQTTSubscribe]
+    [[topics]]
+        [[[t]]]
+            callback_config_name = foo
+            [[[[message]]]]
+                type = json
+''')
+        self.assertEqual(error_msgs, [])
+
     def test_weewx_subsection_is_carved_out(self):
         # [[weewx]] is read at runtime and checked semantically by ManageWeewxConfig; not 'unknown'
         error_msgs, warn_msgs = self._validate('''
