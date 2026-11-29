@@ -3,7 +3,7 @@
 #
 #    See the file LICENSE.txt for your full rights.
 #
-""" Generic, structure-only configuration validation.
+""" Generic, structure-only configuration validation for WeeWX extensions.
 
 Checks a configobj section tree against a configobj 'configspec' known-keys
 tree plus a deprecated-options map, accumulating error_msgs/warn_msgs. No
@@ -13,23 +13,21 @@ and any extension-specific hooks.
 
 # pylint: disable=too-many-arguments
 
-from configobj import validate as configobj_validate
+WEEWX_COMMON_VERSION = '0.1.0'
 
 
 class ConfigValidator():  # pylint: disable=too-few-public-methods
-    """ Reusable structural configuration validator.
-
-    A base class: subclasses supply the section names and override the hooks. """
+    """ Reusable structural configuration validator. """
 
     # Structural knobs; subclasses override. None means "this extension has no such section".
-    root_section = None                        # used to resolve spec paths
-    spec_template_name = 'REPLACE_ME'          # a node in the spec, never in the config
-    required_sentinel = 'REPLACE_ME'           # value or subsection name meaning "must be replaced"
-    templated_section_name = None              # config section whose subsection names the spec cannot know
-    reserved_subsection_name = None            # the subsection in a templated section that is not templated
-    reserved_subsection_key = None             # key in a templated section that overrides reserved_subsection_name
-    nested_templated_section_name = None       # templated section nested in a templated subsection
-    carve_out_sections = ()                    # subsection names not structurally checked (semantic checks elsewhere)
+    root_section = None
+    spec_template_name = 'REPLACE_ME'
+    required_sentinel = 'REPLACE_ME'
+    templated_section_name = None
+    reserved_subsection_name = None
+    reserved_subsection_key = None
+    nested_templated_section_name = None
+    carve_out_sections = ()
 
     def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
         """ Validate a configuration section."""
@@ -97,9 +95,7 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
                                                   error_msgs=error_msgs,
                                                   warn_msgs=warn_msgs)
             else:
-                self.validate(subsection,
-                              hierarchy,
-                              section[subsection],
+                self.validate(subsection, hierarchy, section[subsection],
                               section_configspec=section_configspec[subsection],
                               section_deprecated_options=section_deprecated_options.get(subsection, {}),
                               error_msgs=error_msgs,
@@ -117,9 +113,7 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
                                                        warn_msgs=warn_msgs)
             return
         if self.spec_template_name in section_configspec.sections:
-            self.validate(subsection,
-                          hierarchy,
-                          section[subsection],
+            self.validate(subsection, hierarchy, section[subsection],
                           section_configspec=section_configspec[self.spec_template_name],
                           section_deprecated_options=section_deprecated_options.get(self.spec_template_name, {}),
                           error_msgs=error_msgs,
@@ -132,7 +126,8 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
         """ Hook: an unknown child of `nested_templated_section_name`.
 
         `subsection` is the child's name, `section[subsection]` its body. Append messages and/or
-        call `self.validate(...)`. Default: no-op. See docs/developer-notes "ConfigValidator hooks". """
+        call `self.validate(...)`. Default: no-op.
+        """
 
     def _validate_templated_subsection(self, parent, hierarchy, section, *,
                                        section_configspec, section_deprecated_options,
@@ -142,7 +137,15 @@ class ConfigValidator():  # pylint: disable=too-few-public-methods
         `parent` is the child's name, `section` its body, `section_configspec` the spec node that
         describes one child. `reserved_subsection_name` is the reserved name for this child.
         Append messages and/or call `self.validate(...)`. Default: no-op.
-        See docs/developer-notes "ConfigValidator hooks". """
+        """
+
+
+def validate_config(parent, hierarchy, section, *, section_configspec, section_deprecated_options, error_msgs, warn_msgs):
+    """ Module-level entry point: validate a configuration section. """
+    validator = ConfigValidator()
+    return validator.validate(parent, hierarchy, section, section_configspec=section_configspec,
+                              section_deprecated_options=section_deprecated_options, error_msgs=error_msgs,
+                              warn_msgs=warn_msgs)
 
 
 def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=lambda c: c.get('stop_on_validation_errors', False),
@@ -165,44 +168,3 @@ def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=
     for msg in error_msgs:
         if on_error is not None:
             on_error(msg)
-
-def apply_value_type_validation(section, typed_checks, *, error_msgs, hierarchy='', validator=None, value_error_format=None):
-    """ Additional, opt-in value-type validation (configobj.validate) on top of structural checks.
-
-    typed_checks: {key: configobj.validate check string} for scalar keys in `section`.
-    Layer-1 (apply/ConfigValidator.validate) is unchanged; 'REPLACE_ME'/'NOT_SET' sentinels and
-    unknown keys are not type-checked here. Appends formatted errors; does not raise. """
-    if validator is None:
-        validator = configobj_validate.Validator()
-    if value_error_format is None:
-        value_error_format = _value_error_formatter(hierarchy)
-
-    for key, check in typed_checks.items():
-        _check_value_type(section, key, check,
-                          error_msgs=error_msgs,
-                          validator=validator,
-                          value_error_format=value_error_format)
-
-
-def _value_error_formatter(hierarchy):
-    """ Build the default error formatter, closing over the hierarchy prefix. """
-    def format_error(key, value, check, error):
-        return f"Invalid value for {hierarchy}{key}: {value!r} ({check}): {error}"
-    return format_error
-
-
-def _check_value_type(section, key, check, *, error_msgs, validator, value_error_format):
-    """ Type-check one scalar key, appending a formatted error on failure. """
-    if key not in section or key in section.sections:
-        return
-    value = section[key]
-    if value in ('REPLACE_ME', 'NOT_SET'):
-        return
-    try:
-        validator.check(check, value)
-    except (configobj_validate.VdtTypeError,
-            configobj_validate.VdtValueError,
-            configobj_validate.VdtMissingValue,
-            configobj_validate.VdtParamError,
-            configobj_validate.VdtUnknownCheckError) as error:
-        error_msgs.append(value_error_format(key, value, check, error))

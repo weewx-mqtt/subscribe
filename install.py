@@ -57,7 +57,8 @@ class MQTTSubscribeServiceInstaller(ExtensionInstaller):
             'author': "Rich Bell",
             'author_email': "bellrichm@gmail.com",
             'files': [('bin/user', ['bin/user/mqttsubscribe.py',
-                                    'bin/user/mqttcommon.py'])]
+                                    'bin/user/mqttcommon.py',
+                                    'bin/user/weewx_common.py'])]
         }
 
         MQTTSubscribe_dict = configobj.ConfigObj(StringIO(MQTTSUBSCRIBE_CONFIG))  # pylint: disable = invalid-name

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - B5 (optional, separate): `apply_value_type_validation(section, typed_checks, *, error_msgs, ...)`,
   an additional `configobj.validate.Validator`-based value-type layer on top of structural checks;
+  it now lives in `mqttsubscribe.py` alongside the structural core it extends;
   layer-1 unchanged; `REPLACE_ME`/`NOT_SET` skipped; not wired into `_check_deprecated_options`.
 
 - `REPLACE_ME` policy clarified: in user config it means 'must be replaced' (scalar ->
@@ -25,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   shipped value and `CONFIG_SPEC_TEXT` were `true` while the runtime default was `false`.
 
 - Internal: configuration validation (`MQTTSubscribeConfiguration`) now wraps a reusable
-  `ConfigValidator` (`bin/user/config_validate.py`); the `stop_on_validation_errors` policy is
+  `ConfigValidator` (`bin/user/weewx_common.py`); the `stop_on_validation_errors` policy is
   factored into `apply_stop_on_validation_errors`. No user-facing behavior change.
 
 - Direct logging now comes from the shared `user.mqttcommon` (API 1.3).

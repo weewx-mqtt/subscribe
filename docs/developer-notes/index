@@ -19,7 +19,7 @@ https://code.visualstudio.com/docs/?dv=linux64_deb
 ## Configuration validation
 
 `MQTTSubscribeConfiguration` (`bin/user/mqttsubscribe.py`) is a thin MQTTSubscribe adapter over a
-reusable, structure-only validator, `ConfigValidator` (`bin/user/config_validate.py`).
+reusable, structure-only validator, `ConfigValidator` (`bin/user/weewx_common.py`).
 
 `ConfigValidator.validate(parent, hierarchy, section, *, section_configspec, section_deprecated_options,
 error_msgs, warn_msgs)` checks a configobj section against a configobj known-keys `section_configspec`
@@ -148,4 +148,4 @@ The remaining helpers are generic: `_validate_unknown_subsection` (dispatch abov
 `reserved_subsection_name`, `reserved_subsection_key`, `nested_templated_section_name`,
 `carve_out_sections`. `None` means the extension has no such section.
 
-Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, separate from hooks.
+Also `apply_stop_on_validation_errors(...)` and (B5, opt-in) `apply_value_type_validation(...)`, both module-level helpers in `mqttsubscribe.py`.

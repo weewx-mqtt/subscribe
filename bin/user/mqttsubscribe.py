@@ -559,6 +559,7 @@ import traceback
 from collections import deque
 
 import configobj
+from configobj import validate as configobj_validate
 import paho.mqtt.client as mqtt
 from paho.mqtt.client import connack_string
 
@@ -573,7 +574,7 @@ if user_root is not None:
     sys.path.append(user_root + '/..')
 
 from user import mqttcommon
-from user.config_validate import ConfigValidator, apply_stop_on_validation_errors
+from user.weewx_common import ConfigValidator, apply_stop_on_validation_errors
 
 import weeutil
 import weeutil.logger
@@ -623,6 +624,49 @@ def create_logger(name, throttle=None, level='NOTSET', filename=None, console=No
     config = {} if throttle is None else {'throttle': throttle}
     return mqttcommon.Logger(name, config=config, level=level, filename=filename,
                              console=console, log_name=__name__)
+
+
+def apply_value_type_validation(section, typed_checks, *, error_msgs, hierarchy='', validator=None,  # pylint: disable=too-many-arguments
+                                value_error_format=None):
+    """ Additional, opt-in value-type validation (configobj.validate) on top of structural checks.
+
+    typed_checks: {key: configobj.validate check string} for scalar keys in `section`.
+    The structural layer (`user.weewx_common.ConfigValidator`) is unchanged; 'REPLACE_ME'/'NOT_SET'
+    sentinels and unknown keys are not type-checked here. Appends formatted errors; does not raise. """
+    if validator is None:
+        validator = configobj_validate.Validator()
+    if value_error_format is None:
+        value_error_format = _value_error_formatter(hierarchy)
+
+    for key, check in typed_checks.items():
+        _check_value_type(section, key, check,
+                          error_msgs=error_msgs,
+                          validator=validator,
+                          value_error_format=value_error_format)
+
+
+def _value_error_formatter(hierarchy):
+    """ Build the default error formatter, closing over the hierarchy prefix. """
+    def format_error(key, value, check, error):
+        return f"Invalid value for {hierarchy}{key}: {value!r} ({check}): {error}"
+    return format_error
+
+
+def _check_value_type(section, key, check, *, error_msgs, validator, value_error_format):  # pylint: disable=too-many-arguments
+    """ Type-check one scalar key, appending a formatted error on failure. """
+    if key not in section or key in section.sections:
+        return
+    value = section[key]
+    if value in ('REPLACE_ME', 'NOT_SET'):
+        return
+    try:
+        validator.check(check, value)
+    except (configobj_validate.VdtTypeError,
+            configobj_validate.VdtValueError,
+            configobj_validate.VdtMissingValue,
+            configobj_validate.VdtParamError,
+            configobj_validate.VdtUnknownCheckError) as error:
+        error_msgs.append(value_error_format(key, value, check, error))
 
 class RecordCache():
     """ Manage the cache. """

@@ -20,8 +20,8 @@ from test_weewx_stubs import BaseTestClass
 # setup stubs before importing MQTTSubscribe
 test_weewx_stubs.setup_stubs()
 
-from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT
-from user.config_validate import ConfigValidator, apply_value_type_validation
+from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT, apply_value_type_validation
+from user.weewx_common import ConfigValidator
 
 
 def full_spec():

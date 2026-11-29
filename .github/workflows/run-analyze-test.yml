@@ -18,7 +18,7 @@ jobs:
       pip-list: 'paho-mqtt'
       package-list: 'mosquitto'
       latest-weewx-version: '5.5.2'
-      lint-paths: './bin/user/mqttsubscribe.py ./bin/user/config_validate.py ./bin/user/mqttcommon.py'
+      lint-paths: './bin/user/mqttsubscribe.py ./bin/user/weewx_common.py ./bin/user/mqttcommon.py'
       common-repos: |
         https://github.com/weewx-mqtt/mqttcommon v1
       function-test: true
