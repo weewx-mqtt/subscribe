@@ -11,5 +11,9 @@ export WEEWX_LINT_PATHS='./bin/user/mqttsubscribe.py ./bin/user/weewx_common.py 
 export WEEWX_COMMON_REPOS='https://github.com/weewx-mqtt/mqttcommon
 https://github.com/weewx-extensions/weewx-common'
 
+# The shared repositories share no parent in this checkout: mqttcommon is beside
+# this repository, weewx-common beside the development-tools checkout.
+export WEEWX_COMMON_SRC="${WEEWX_COMMON_SRC:-..:$(dirname "$(dirname "${WEEWX_TOOL_PATH}")")}"
+
 # The suites the analyze-test workflow runs.
 export WEEWX_TEST_SUITES='unit func integ e2e'
