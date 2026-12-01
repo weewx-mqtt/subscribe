@@ -21,6 +21,7 @@ jobs:
       lint-paths: './bin/user/mqttsubscribe.py ./bin/user/weewx_common.py ./bin/user/mqttcommon.py'
       common-repos: |
         https://github.com/weewx-mqtt/mqttcommon v1
+        https://github.com/weewx-extensions/weewx-common v0.2.0
       function-test: true
       integration-test: true
       e2e-test: true
