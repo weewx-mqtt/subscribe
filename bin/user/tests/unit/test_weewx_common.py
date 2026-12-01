@@ -199,6 +199,18 @@ class TestConfigurator(unittest.TestCase):
 
         self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
 
+    def test_export_writes_only_the_section(self):
+        conf_path = self._write('weewx.conf', '[FakeSection]\n    keep = me\n\n[OtherSection]\n    skip = me\n')
+        export_path = os.path.join(self.tmp_dir.name, 'exported.conf')
+        options = FakeOptions(export=export_path, conf=conf_path)
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options), 0)
+        exported = configobj.ConfigObj(export_path, encoding='utf-8')
+        self.assertEqual(exported.sections, ['FakeSection'])
+        self.assertEqual(exported['FakeSection']['keep'], 'me')
+
     def test_missing_section_is_a_clean_error(self):
         options = FakeOptions(validate=True, conf=self._write('weewx.conf', '[OtherSection]\n    keep = me\n'))
         stderr = io.StringIO()

@@ -388,6 +388,9 @@ See the extension documentation for more information.
         if self.action == '--validate':
             return self._validate(out=out, err=err)
 
+        if self.action == '--export':
+            return self._export()
+
         if self.action == '--create-example':
             self._write_config(self.default_config, '--create-example')
             return 0
