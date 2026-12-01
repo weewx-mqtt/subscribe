@@ -6,14 +6,30 @@
 
 """ Tests for the generic shared configuration validation core. """
 
+# pylint: disable=missing-module-docstring, missing-class-docstring, missing-function-docstring, invalid-name
+
+import argparse
+import io
+import os
+import tempfile
 import unittest
 
 import configobj
 
-from user.weewx_common import validate_config, apply_stop_on_validation_errors
+from user.weewx_common import Configurator, validate_config, apply_stop_on_validation_errors
 
 
 SPEC = ["x = string(default='d')"]
+
+
+class FakeValidator:  # pylint: disable=too-few-public-methods
+    """ A minimal stand-in for an extension's ConfigValidator. """
+
+    def validate_section(self, section_name, section, *, error_msgs, warn_msgs):
+        """ Report a bogus option, when the section carries one. """
+        for key in section:
+            if key == 'bogus':
+                error_msgs.append(f"Unknown option, {section_name}-bogus.")
 
 
 class TestValidateConfig(unittest.TestCase):
@@ -62,6 +78,124 @@ class TestApplyStopOnValidationErrors(unittest.TestCase):
         reported = []
         apply_stop_on_validation_errors(config={}, error_msgs=['boom'], read=lambda c: False, on_error=reported.append)
         self.assertEqual(reported, ['boom'])
+
+
+class FakeOptions:  # pylint: disable=too-many-instance-attributes
+    """ A minimal stand-in for the argparse namespace the configurator consumes. """
+
+    def __init__(self, **overrides):
+        defaults = {
+            'type': None,
+            'create_example': None,
+            'export': None,
+            'print_configspec': None,
+            'enable': None,
+            'validate': None,
+            'no_backup': None,
+            'add_from': None,
+            'remove': None,
+            'replace_with': None,
+            'update_from': None,
+            'top_level': None,
+            'output': None,
+            'conf': None,
+        }
+        defaults.update(overrides)
+        self.type = defaults['type']
+        self.create_example = defaults['create_example']
+        self.export = defaults['export']
+        self.print_configspec = defaults['print_configspec']
+        self.enable = defaults['enable']
+        self.validate = defaults['validate']
+        self.no_backup = defaults['no_backup']
+        self.add_from = defaults['add_from']
+        self.remove = defaults['remove']
+        self.replace_with = defaults['replace_with']
+        self.update_from = defaults['update_from']
+        self.top_level = defaults['top_level']
+        self.output = defaults['output']
+        self.conf = defaults['conf']
+
+
+class TestConfigurator(unittest.TestCase):
+    # pylint: disable=consider-using-with
+
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_dir.cleanup)
+        self.parser = argparse.ArgumentParser()
+
+    def _write(self, name, contents):
+        path = os.path.join(self.tmp_dir.name, name)
+        with open(path, 'w', encoding='utf-8') as file:
+            file.write(contents)
+        return path
+
+    def _build(self, options, section='FakeSection', default_config=None):
+        return Configurator(self.parser,
+                            options,
+                            section=section,
+                            default_config=default_config,
+                            validate_section=FakeValidator().validate_section)
+
+    def test_build_parser_adds_the_configure_command(self):
+        parser = Configurator.build_parser()
+
+        self.assertIsNotNone(parser)
+
+    def test_create_example_writes_the_default_config(self):
+        default_config = configobj.ConfigObj({'FakeSection': {'keep': 'me'}})
+        example_path = os.path.join(self.tmp_dir.name, 'example.conf')
+        default_config.filename = example_path
+        options = FakeOptions(create_example=example_path, conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'))
+
+        configurator = self._build(options, default_config=default_config)
+
+        self.assertEqual(configurator.run(options), 0)
+        self.assertTrue(os.path.exists(example_path))
+
+    def test_print_configspec_writes_the_default_config(self):
+        default_config = configobj.ConfigObj({'FakeSection': {'keep': 'me'}})
+        spec_path = os.path.join(self.tmp_dir.name, 'spec.conf')
+        default_config.filename = spec_path
+        options = FakeOptions(print_configspec=spec_path, conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'))
+
+        configurator = self._build(options, default_config=default_config)
+
+        self.assertEqual(configurator.run(options), 0)
+        self.assertTrue(os.path.exists(spec_path))
+
+    def test_validate_is_clean(self):
+        options = FakeOptions(validate=True, conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'))
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
+
+    def test_validate_reports_errors_and_exits_one(self):
+        options = FakeOptions(validate=True, conf=self._write('weewx.conf', '[FakeSection]\n    bogus = 1\n'))
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options, out=io.StringIO()), 1)
+
+    def test_export_writes_the_section(self):
+        options = FakeOptions(conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'),
+                              export=os.path.join(self.tmp_dir.name, 'export.conf'))
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp_dir.name, 'export.conf')))
+
+    def test_update_from_merges_into_the_section(self):
+        options = FakeOptions(conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'),
+                              update_from=self._write('update.conf', '[FakeSection]\n    keep = new\n'))
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
+        self.assertIn('keep', configurator.config_dict['FakeSection'])
 
 
 if __name__ == '__main__':

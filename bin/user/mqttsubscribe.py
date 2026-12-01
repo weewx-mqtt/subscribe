@@ -596,7 +596,7 @@ if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
 
 # All the weewx-mqtt extensions ship their own copy of the shared configuration-validation core.
 # Fail loudly when the loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 0):
+if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 1):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -3379,9 +3379,8 @@ See https://weewx-mqtt.github.io/subscribe/simulator-mode/ for more information.
             elif self.binding == "loop":
                 self.simulate_driver_packet(driver)
 
-class Configurator():
-    ''' Configure the service or driver.'''
-    # pylint: disable=too-many-instance-attributes
+class Configurator(weewx_common.Configurator):
+    """ Configure the service or driver. """
 
     description = '''
 Run MQTTSubscribe in configure mode.
@@ -3391,244 +3390,54 @@ See https://weewx-mqtt.github.io/subscribe/configurator-mode/ for more informati
 '''
 
     @classmethod
-    def add_common_options(cls, parser):
-        ''' Add the common options to the parser.'''
-        configure_group = parser.add_mutually_exclusive_group(required=False)
-        parser.add_argument("--conf",
-                            required=True,
-                            help="The WeeWX configuration file. Typically weewx.conf.")
-
-        configure_group.add_argument("--add-from",
-                                     help="The configuration that will add to (but not update existing settings) the existing configuration.")
-        configure_group.add_argument("--export",
-                                     help="Export the existing configuration.")
-        configure_group.add_argument("--print-configspec",
-                                     help="Write the configspec to a file.")
-        configure_group.add_argument("--remove", action="store_true", dest="remove",
-                                     help="Remove the MQTTSubscribe configuration section from '--conf'.")
-        configure_group.add_argument("--replace-with",
-                                     help="The configuration that will replace the existing configuration.")
-        configure_group.add_argument("--update-from",
-                                     help="The configuration that will update (and add to) the existing configuration.")
-        configure_group.add_argument("--validate", action="store_true", dest="validate",
-                                     help="Validate the configuration file.")
-
-        parser.add_argument("--top-level", action="store_true", dest="top_level",
-                            help="Use the complete input configuration as the MQTTSubscribeDriver/MQTTSubscribeService configuration section.")
-        parser.add_argument("--no-backup", action="store_true", default=False,
-                            help="When updating the WeeWX configuration (--conf), do not back it up.")
-        parser.add_argument("--output",
-                            help="Instead of updating the WeeWX configuration (--conf), write it to this file.")
-
-    @classmethod
-    def add_parsers(cls, parser):  # pragma: no cover
-        ''' Add the parsers.'''
-        subparser = parser.add_parser('configure',
-                                      description=cls.description,
-                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-        subparser.add_argument("--create-example",
-                               help="Create an example MQTTSubscribe configuration.")
-
-        configurator_subparsers = subparser.add_subparsers(dest='type')
-
-        configurator_service_parser = configurator_subparsers.add_parser('service')
-        cls.add_common_options(configurator_service_parser)
-
-        # The following is only used by the service
-        configurator_service_parser.add_argument("--enable",
-                                                 dest="enable",
-                                                 help="Enable/Disable the service.")
-
-        configurator_driver_parser = configurator_subparsers.add_parser('driver')
-        cls.add_common_options(configurator_driver_parser)
-
-        return subparser
-
-    def __init__(self, parser, options):
-        self.no_update_actions = ["--create-example", "--export", "--print-configspec", "--validate"]
-        if (options.type and options.create_example) or (not options.type and not options.create_example):
-            parser.error("Either 'service|driver' or '--create-example' is required.")
-
-        if options.type:
-            self._check_mutually_exclusive_options(options.output, 'output', options, parser)
-            if options.type == 'service':
-                self._check_mutually_exclusive_options(options.enable, 'enable', options, parser)
-            self._check_mutually_exclusive_options(options.no_backup, 'no-backup', options, parser)
-
-        self.section = Configurator._get_section(options.type)
-
-        self.config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
-
-        self.config_input_dict = None
-        self.config_dict = None
-        self.config_output_path = None
-        self.action = None
-        self.enable = None
-
-        if options.type:
-            self._setup_subcommand(parser, options)
-        elif options.create_example:
-            self.action = '--create-example'
-            self.config_output_path = os.path.abspath(options.create_example)
-
-        if options.type:
-            self.no_backup = options.no_backup
+    def add_parsers(cls, parser, subcommand='configure'):  # pylint: disable=arguments-differ
+        command_parser = parser.add_parser(subcommand,
+                                           description=cls.description,
+                                           formatter_class=argparse.RawDescriptionHelpFormatter)
+        command_parser.add_argument('--create-example', help="Create an example MQTTSubscribe configuration.")
+        configurator_subparsers = command_parser.add_subparsers(dest='type')
+        for type_name in ('service', 'driver'):
+            type_parser = configurator_subparsers.add_parser(type_name)
+            cls.add_common_options(type_parser, enable_option=type_name == 'service')
+        return command_parser
 
     @staticmethod
     def _get_section(config_type):
-        ''' Map the configure subcommand type to the configuration section name. '''
+        """ Map the configure subcommand type to the configuration section name. """
         if config_type == 'service':
             return 'MQTTSubscribeService'
         if config_type == 'driver':
             return 'MQTTSubscribeDriver'
         return None
 
-    @staticmethod
-    def _check_mutually_exclusive_options(option, option_name, options, parser):
-        if option:
-            if options.export:
-                parser.error(f"'--{option_name}' is mutually exclusive with '--export'.")
-            if options.print_configspec:
-                parser.error(f"'--{option_name}' is mutually exclusive with '--print-configspec'.")
-            if options.validate:
-                parser.error(f"'--{option_name}' is mutually exclusive with '--validate'.")
+    def __init__(self, parser, options, **kwargs):
+        config_type = getattr(options, 'type', None)
+        create_example = getattr(options, 'create_example', None)
+        if bool(config_type) == bool(create_example):
+            parser.error("Either 'service|driver' or '--create-example' is required.")
+        if config_type:
+            kwargs['section'] = self._get_section(config_type)
+            kwargs['validate_section'] = self._validate_section
+        super().__init__(parser, options, **kwargs)
+        if config_type:
+            self._check_mutually_exclusive_options(options.output, 'output', options, self.parser)
+            if config_type == 'service' and options.enable is not None:
+                self._check_mutually_exclusive_options(options.enable, 'enable', options, self.parser)
+            self._check_mutually_exclusive_options(options.no_backup, 'no-backup', options, self.parser)
+        self.no_backup = bool(getattr(options, 'no_backup', False))
+        self.default_config = MQTTSubscribeConfiguration(None).default_config
 
-    def _setup_subcommand(self, parser, options):
-        if options.conf:
-            config_path = os.path.abspath(options.conf)
-            self.config_dict = configobj.ConfigObj(config_path, encoding='utf-8', file_error=True)
-
-        config_input = self._select_action(options)
-
-        if options.type == 'service' and options.enable is not None:
-            self.enable = to_bool(options.enable)
-            if self.config_output_path is None:
-                self.config_output_path = os.path.abspath(options.conf)
-
-        if options.output:
-            self.config_output_path = os.path.abspath(options.output)
-
-        if config_input:
-            self.config_input_dict = self._load_config_input(parser, options, config_input)
-
-    def _select_action(self, options):
-        ''' Select the configure action from the options. Returns the input configuration, if any. '''
-        config_input = None
-        if options.add_from:
-            self.action = '--add-from'
-            config_input = options.add_from
-            self.config_output_path = os.path.abspath(options.conf)
-        elif options.export:
-            self.action = '--export'
-            config_input = os.path.abspath(options.conf)
-            self.config_output_path = os.path.abspath(options.export)
-        elif options.print_configspec:
-            self.action = '--print-configspec'
-            self.config_output_path = os.path.abspath(options.print_configspec)
-        if options.remove:
-            self.action = '--remove'
-            config_input = os.path.abspath(options.conf)
-            self.config_output_path = os.path.abspath(options.conf)
-        if options.replace_with:
-            self.action = '--replace-with'
-            config_input = options.replace_with
-            self.config_output_path = os.path.abspath(options.conf)
-        if options.validate:
-            self.action = '--validate'
-            config_input = os.path.abspath(options.conf)
-        if options.update_from:
-            self.action = '--update-from'
-            config_input = options.update_from
-            self.config_output_path = os.path.abspath(options.conf)
-
-        return config_input
-
-    def _load_config_input(self, parser, options, config_input):
-        ''' Load the configuration that is the input to the action. '''
-        config_input_path = os.path.abspath(config_input)
-        config_input_dict = configobj.ConfigObj(config_input_path, encoding='utf-8', file_error=True)
-        if options.top_level:
-            if len(config_input_dict.sections) > 1:
-                parser.error(f"When specifying '--top-level', only one top level section is allowed. Found {config_input_dict.sections}.")
-            return weeutil.config.deep_copy(config_input_dict[config_input_dict.sections[0]])
-
-        return weeutil.config.deep_copy(config_input_dict[self.section])
-
-    def run(self):
-        ''' Update the configuration. '''
-        if self.action == '--validate':
-            self._validate()
-
-        elif self.action == '--create-example':
-            mqttsubscribe_configuration = MQTTSubscribeConfiguration(None)
-            default_configuration = mqttsubscribe_configuration.default_config
-            default_configuration.filename = self.config_output_path
-            default_configuration.write()
-        elif self.action == '--export':
-            self._export()
-        elif self.action == '--print-configspec':
-            self.config_spec.filename = self.config_output_path
-            self.config_spec.write()
-        else:
-            self._update_config()
-
-    def _export(self):
-        ''' Export the configuration. '''
-        export_dict = {}
-        export_dict[self.section] = self.config_dict[self.section]
-        export_config = configobj.ConfigObj(export_dict)
-        export_config.filename = self.config_output_path
-        export_config.write()
-
-    def _update_config(self):
-        ''' Apply the action and write the updated configuration. '''
-        self._update()
-
-        if self.section == 'MQTTSubscribeService' and self.enable is not None:
-            self.config_dict[self.section]['enable'] = self.enable
-
-        if os.path.exists(self.config_output_path) and not self.no_backup:
-            _ = weeutil.weeutil.move_with_timestamp(self.config_output_path)
-
-        self.config_dict.filename = self.config_output_path
-        self.config_dict.write()
-
-    def _update(self):
-        if self.action == '--add-from':
-            weeutil.config.conditional_merge(self.config_dict[self.section], self.config_input_dict)
-        elif self.action == '--remove':
-            del self.config_dict[self.section]
-        elif self.action == '--replace-with':
-            self.config_dict[self.section] = self.config_input_dict
-        elif self.action == '--update-from':
-            weeutil.config.merge_config(self.config_dict[self.section], self.config_input_dict)
-        # ToDo: disable until have a way to pass in --enable and not have to run interactively
-        # else:
-        #    self._update_interactively()
-
-    def _validate(self):
+    def _validate_section(self, section, config, *, error_msgs, warn_msgs):
+        """ Validate the selected configuration section, reporting into the given lists. """
         mqttsubscribe_configuration = MQTTSubscribeConfiguration(None)
-        error_msgs = []
-        warn_msgs = []
-        mqttsubscribe_configuration.validate(self.section,
+        mqttsubscribe_configuration.validate(section,
                                              "",
-                                             self.config_input_dict,
-                                             section_configspec=self.config_spec['MQTTSubscribe'],
+                                             config,
+                                             section_configspec=mqttsubscribe_configuration.config_spec['MQTTSubscribe'],
                                              section_deprecated_options=MQTTSubscribeConfiguration.deprecated_options,
                                              error_msgs=error_msgs,
                                              warn_msgs=warn_msgs)
-        for msg in warn_msgs:
-            print(msg)
-        for msg in error_msgs:
-            print(msg)
 
-    def _update_interactively(self):
-        conf_editor = MQTTSubscribeDriverConfEditor()
-        conf_editor.existing_options = self.config_dict.get(self.section, {})
-        settings = conf_editor.prompt_for_settings()
-        # copy the keys that have been configured/changed, similar to weecfg.modify_config
-        for key, value in settings.items():
-            self.config_dict[self.section][key] = value
 
 #
 if __name__ == '__main__':  # pragma: no cover

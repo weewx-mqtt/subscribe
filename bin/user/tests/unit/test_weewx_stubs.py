@@ -15,6 +15,10 @@ from collections import ChainMap
 import mock
 import unittest
 
+# The shared configuration module binds its weeutil functions at import time,
+# so load it before setup_stubs() swaps the real modules out for mocks.
+import user.weewx_common  # noqa: F401 pylint: disable=wrong-import-position,unused-import
+
 class BaseTestClass(unittest.TestCase):
     def setUp(self):
         # reset stubs for every test

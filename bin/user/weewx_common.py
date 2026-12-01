@@ -9,15 +9,29 @@ Checks a configobj section tree against a configobj 'configspec' known-keys
 tree plus a deprecated-options map, accumulating error_msgs/warn_msgs. No
 value/type checking, no defaults merging. Subclasses supply the section names
 and any extension-specific hooks.
+
+Also owns the generic configure-mode actions (add-from, update-from, replace-with,
+remove, export, print-configspec, create-example, validate) shared by the
+extensions that expose a standalone configurator.
 """
+
+import argparse
+import os
+
+import configobj
+
+from weeutil.config import conditional_merge, deep_copy, merge_config
+from weeutil.weeutil import move_with_timestamp
+from weeutil.weeutil import to_bool as weeutil_to_bool
+
 
 # pylint: disable=too-many-arguments
 
-WEEWX_COMMON_VERSION = '0.1.0'
+WEEWX_COMMON_VERSION = '0.2.0'
 
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-WEEWX_COMMON_API = (1, 0)
+WEEWX_COMMON_API = (1, 1)
 
 
 class ConfigValidator():  # pylint: disable=too-few-public-methods
@@ -172,3 +186,268 @@ def apply_stop_on_validation_errors(config, error_msgs, *, warn_msgs=None, read=
     for msg in error_msgs:
         if on_error is not None:
             on_error(msg)
+
+
+class Configurator():  # pylint: disable=too-many-instance-attributes
+    """ Configure the WeeWX configuration file of an extension. """
+
+    description = '''
+Run the WeeWX extension in configure mode.
+Configure mode provides utilities that make the extension easier to configure.
+See the extension documentation for more information.
+'''
+
+    @classmethod
+    def add_common_options(cls, parser, conf_option='--conf', conf_required=True, enable_option=False):
+        """ Add the common configure options to a parser.
+
+        The action options live in a mutually exclusive group; --top-level,
+        --output and --no-backup are parser level. --enable is opt-in per
+        extension, for the service subcommand that takes it.
+        """
+        configure_group = parser.add_mutually_exclusive_group(required=False)
+        parser.add_argument(conf_option, required=conf_required, help="The WeeWX configuration file. Typically weewx.conf.")
+
+        configure_group.add_argument("--add-from",
+                                     help="The configuration that will add to (but not update existing settings) the existing configuration.")
+        configure_group.add_argument("--export",
+                                     help="Export the existing configuration.")
+        configure_group.add_argument("--print-configspec",
+                                     help="Write the configspec to a file.")
+        configure_group.add_argument("--remove", action="store_true", dest="remove",
+                                     help="Remove the configuration section from '--conf'.")
+        configure_group.add_argument("--replace-with",
+                                     help="The configuration that will replace the existing configuration.")
+        configure_group.add_argument("--update-from",
+                                     help="The configuration that will update (and add to) the existing configuration.")
+        configure_group.add_argument("--validate", action="store_true", dest="validate",
+                                     help="Validate the configuration file.")
+
+        parser.add_argument("--top-level", action="store_true", dest="top_level",
+                            help="Use the complete input configuration as the section configuration.")
+        parser.add_argument("--no-backup", action="store_true", default=False,
+                            help="When updating the WeeWX configuration (--conf), do not back it up.")
+        parser.add_argument("--output",
+                            help="Instead of updating the WeeWX configuration (--conf), write it to this file.")
+        if enable_option:
+            parser.add_argument("--enable", dest="enable",
+                                help="Enable/Disable the service.")
+
+        return parser
+
+    @classmethod
+    def add_parsers(cls, parser, subcommand='configure', enable_types=()):
+        """ Add the configure subparser to a parser.
+
+        Extensions whose service takes --enable pass it as one of the type
+        subparsers, so only that subcommand carries the flag.
+        """
+        subparsers = parser.add_subparsers(dest='command')
+        command_parser = subparsers.add_parser(subcommand,
+                                               description=cls.description,
+                                               formatter_class=argparse.RawDescriptionHelpFormatter)
+        cls.add_common_options(command_parser)
+        if enable_types:
+            type_subparsers = command_parser.add_subparsers(dest='type')
+            for enable_type in enable_types:
+                type_parser = type_subparsers.add_parser(enable_type)
+                cls.add_common_options(type_parser, enable_option=True)
+        return command_parser
+
+    @classmethod
+    def build_parser(cls) -> argparse.ArgumentParser:
+        """ Build the standalone configure parser. """
+        parser = argparse.ArgumentParser(prog=f'{cls.__name__}', description=cls.description)
+        cls.add_parsers(parser)
+        return parser
+
+    def __init__(self, parser, options, *, section=None, default_config=None, validate_section=None, post_update=None):
+        self.parser = parser
+        self.options = options
+        self.section = section
+        self.default_config = default_config
+        self.validate_section = validate_section
+        self.post_update = post_update
+
+        self.action = None
+        self.enable = None
+        self.config_input_dict = None
+        self.config_dict = None
+        self.config_output_path = None
+        self.no_backup = False
+
+        if getattr(options, 'type', None) and getattr(options, 'create_example', None):
+            self.parser.error("Either '<type>' or '--create-example' is required.")
+
+        if getattr(options, 'type', None):
+            self._check_mutually_exclusive_options(options.output, 'output', options, parser)
+            if getattr(options, 'type', None) == 'service' and options.enable is not None:
+                self._check_mutually_exclusive_options(options.enable, 'enable', options, parser)
+            self._check_mutually_exclusive_options(options.no_backup, 'no-backup', options, parser)
+
+        self.no_backup = bool(getattr(options, 'no_backup', False))
+
+        self._setup_subcommand(self.parser, options)
+
+    @staticmethod
+    def _check_mutually_exclusive_options(option, option_name, options, parser):
+        """ A write-back or validation action cannot be combined with an export-style action. """
+        if option:
+            if options.export:
+                parser.error(f"'--{option_name}' is mutually exclusive with '--export'.")
+            if options.print_configspec:
+                parser.error(f"'--{option_name}' is mutually exclusive with '--print-configspec'.")
+            if options.validate:
+                parser.error(f"'--{option_name}' is mutually exclusive with '--validate'.")
+
+    def _setup_subcommand(self, parser, options):
+        """ Load the configuration, select the action and load the action's input. """
+        if options.conf:
+            config_path = os.path.abspath(options.conf)
+            self.config_dict = configobj.ConfigObj(config_path, encoding='utf-8', file_error=True)
+
+        config_input = self._select_action(options)
+
+        if getattr(options, 'create_example', None):
+            self.action = '--create-example'
+            self.config_output_path = os.path.abspath(options.create_example)
+
+        if options.type and options.enable is not None:
+            self.enable = weeutil_to_bool(options.enable)
+            if self.config_output_path is None:
+                self.config_output_path = os.path.abspath(options.conf)
+
+        if options.output:
+            self.config_output_path = os.path.abspath(options.output)
+
+        if config_input:
+            self.config_input_dict = self._load_config_input(parser, options, config_input)
+
+    def _select_action(self, options):
+        """ Select the configure action from the options. Returns the input configuration, if any. """
+        config_input = None
+        if options.add_from:
+            self.action = '--add-from'
+            config_input = options.add_from
+            self.config_output_path = os.path.abspath(options.conf)
+        elif options.export:
+            self.action = '--export'
+            config_input = os.path.abspath(options.conf)
+            self.config_output_path = os.path.abspath(options.export)
+        elif options.print_configspec:
+            self.action = '--print-configspec'
+            self.config_output_path = os.path.abspath(options.print_configspec)
+        if options.remove:
+            self.action = '--remove'
+            config_input = os.path.abspath(options.conf)
+            self.config_output_path = os.path.abspath(options.conf)
+        if options.replace_with:
+            self.action = '--replace-with'
+            config_input = options.replace_with
+            self.config_output_path = os.path.abspath(options.conf)
+        if options.validate:
+            self.action = '--validate'
+            config_input = os.path.abspath(options.conf)
+        if options.update_from:
+            self.action = '--update-from'
+            config_input = options.update_from
+            self.config_output_path = os.path.abspath(options.conf)
+
+        return config_input
+
+    def _load_config_input(self, _parser, options, config_input):
+        """ Load the configuration that is the input to the action. """
+        config_input_path = os.path.abspath(config_input)
+        config_input_dict = configobj.ConfigObj(config_input_path, encoding='utf-8', file_error=True)
+        if options.top_level:
+            if len(config_input_dict.sections) > 1:
+                self.parser.error(f"When specifying '--top-level', only one top level section is allowed. Found {config_input_dict.sections}.")
+            return deep_copy(config_input_dict[config_input_dict.sections[0]])
+
+        return deep_copy(config_input_dict[self.section])
+
+    def run(self, options=None, out=None, err=None) -> int:
+        """ Run the selected configure action; return the process exit code. """
+        if options is not None:
+            self.options = options
+            self._setup_subcommand(self.parser, options)
+
+        if self.section is None and self.action not in (None, '--create-example', '--print-configspec') \
+                and not getattr(options, 'type', None) and not getattr(options, 'create_example', None):
+            self.parser.error("Either a configuration section or '--create-example' is required.")
+
+        if self.action == '--validate':
+            return self._validate(out=out, err=err)
+
+        if self.action == '--create-example':
+            self.default_config.filename = self.config_output_path
+            self.default_config.write()
+            return 0
+
+        if self.action == '--print-configspec':
+            self.default_config.filename = self.config_output_path
+            self.default_config.write()
+            return 0
+
+        return self._update_config()
+
+    def _export(self) -> int:
+        """ Export the configuration section to the output file. """
+        export_dict = {}
+        export_dict[self.section] = self.config_dict[self.section]
+        export_config = configobj.ConfigObj(export_dict)
+        export_config.filename = self.config_output_path
+        export_config.write()
+        return 0
+
+    def _update_config(self) -> int:
+        """ Apply the action and write the updated configuration. """
+        self._update()
+
+        if self.enable is not None and self.section is not None:
+            self.config_dict[self.section]['enable'] = self.enable
+
+        if os.path.exists(self.config_output_path) and not self.no_backup:
+            _ = move_with_timestamp(self.config_output_path)
+
+        self.config_dict.filename = self.config_output_path
+        self.config_dict.write()
+        return 0
+
+    def _update(self):
+        """ Apply the selected update action to the configuration. """
+        if self.action == '--add-from':
+            conditional_merge(self.config_dict[self.section], self.config_input_dict)
+        elif self.action == '--remove':
+            del self.config_dict[self.section]
+        elif self.action == '--replace-with':
+            self.config_dict[self.section] = self.config_input_dict
+        elif self.action == '--update-from':
+            merge_config(self.config_dict[self.section], self.config_input_dict)
+
+    def _validate(self, out=None, err=None) -> int:
+        """ Validate the loaded configuration section; return 0 or 1. """
+        error_msgs = []
+        warn_msgs = []
+        self.validate_section(self.section, self.config_input_dict, error_msgs=error_msgs, warn_msgs=warn_msgs)
+        for msg in warn_msgs:
+            self._print_message(err, msg)
+        for msg in error_msgs:
+            self._print_message(out, msg)
+        return 1 if error_msgs else 0
+
+    @staticmethod
+    def _print_message(out, msg):
+        """ Print a validation message to the configured stream. """
+        if out is not None:
+            out.write(f'{msg}\n')
+        else:
+            print(msg)
+
+
+def main(argv=None) -> int:
+    """ Run the standalone configurator from the command line. """
+    parser = Configurator.build_parser()
+    options = parser.parse_args(argv)
+    configurator = Configurator(parser, options)
+    return configurator.run(options)
