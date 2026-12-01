@@ -31,7 +31,7 @@ WEEWX_COMMON_VERSION = '0.2.0'
 
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-WEEWX_COMMON_API = (1, 1)
+WEEWX_COMMON_API = (1, 2)
 
 
 class ConfigValidator():  # pylint: disable=too-few-public-methods
@@ -206,7 +206,9 @@ See the extension documentation for more information.
         extension, for the service subcommand that takes it.
         """
         configure_group = parser.add_mutually_exclusive_group(required=False)
-        parser.add_argument(conf_option, required=conf_required, help="The WeeWX configuration file. Typically weewx.conf.")
+        # The flag name is the extension's choice; the namespace attribute stays 'conf', which is
+        # what the shared actions read.
+        parser.add_argument(conf_option, dest='conf', required=conf_required, help="The WeeWX configuration file. Typically weewx.conf.")
 
         configure_group.add_argument("--add-from",
                                      help="The configuration that will add to (but not update existing settings) the existing configuration.")
@@ -261,13 +263,13 @@ See the extension documentation for more information.
         cls.add_parsers(parser)
         return parser
 
-    def __init__(self, parser, options, *, section=None, default_config=None, validate_section=None, post_update=None):
+    def __init__(self, parser, options, *, section=None, config_spec=None, default_config=None, validate_section=None):
         self.parser = parser
         self.options = options
         self.section = section
+        self.config_spec = config_spec
         self.default_config = default_config
         self.validate_section = validate_section
-        self.post_update = post_update
 
         self.action = None
         self.enable = None
@@ -279,11 +281,12 @@ See the extension documentation for more information.
         if getattr(options, 'type', None) and getattr(options, 'create_example', None):
             self.parser.error("Either '<type>' or '--create-example' is required.")
 
-        if getattr(options, 'type', None):
-            self._check_mutually_exclusive_options(options.output, 'output', options, parser)
-            if getattr(options, 'type', None) == 'service' and options.enable is not None:
-                self._check_mutually_exclusive_options(options.enable, 'enable', options, parser)
-            self._check_mutually_exclusive_options(options.no_backup, 'no-backup', options, parser)
+        # An extension's parser may not define every optional flag (a create-example-only parser,
+        # for one), so only check the options that are present.
+        self._check_mutually_exclusive_options(getattr(options, 'output', None), 'output', options, parser)
+        self._check_mutually_exclusive_options(getattr(options, 'no_backup', False), 'no-backup', options, parser)
+        if getattr(options, 'enable', None) is not None:
+            self._check_mutually_exclusive_options(options.enable, 'enable', options, parser)
 
         self.no_backup = bool(getattr(options, 'no_backup', False))
 
@@ -293,17 +296,18 @@ See the extension documentation for more information.
     def _check_mutually_exclusive_options(option, option_name, options, parser):
         """ A write-back or validation action cannot be combined with an export-style action. """
         if option:
-            if options.export:
+            if getattr(options, 'export', None):
                 parser.error(f"'--{option_name}' is mutually exclusive with '--export'.")
-            if options.print_configspec:
+            if getattr(options, 'print_configspec', None):
                 parser.error(f"'--{option_name}' is mutually exclusive with '--print-configspec'.")
-            if options.validate:
+            if getattr(options, 'validate', None):
                 parser.error(f"'--{option_name}' is mutually exclusive with '--validate'.")
 
     def _setup_subcommand(self, parser, options):
         """ Load the configuration, select the action and load the action's input. """
-        if options.conf:
-            config_path = os.path.abspath(options.conf)
+        conf_path = getattr(options, 'conf', None)
+        if conf_path:
+            config_path = os.path.abspath(conf_path)
             self.config_dict = configobj.ConfigObj(config_path, encoding='utf-8', file_error=True)
 
         config_input = self._select_action(options)
@@ -312,12 +316,13 @@ See the extension documentation for more information.
             self.action = '--create-example'
             self.config_output_path = os.path.abspath(options.create_example)
 
-        if options.type and options.enable is not None:
+        # --enable belongs to the extension's service, whether or not it is a subcommand type.
+        if getattr(options, 'enable', None) is not None:
             self.enable = weeutil_to_bool(options.enable)
-            if self.config_output_path is None:
-                self.config_output_path = os.path.abspath(options.conf)
+            if self.config_output_path is None and conf_path:
+                self.config_output_path = os.path.abspath(conf_path)
 
-        if options.output:
+        if getattr(options, 'output', None):
             self.config_output_path = os.path.abspath(options.output)
 
         if config_input:
@@ -326,32 +331,33 @@ See the extension documentation for more information.
     def _select_action(self, options):
         """ Select the configure action from the options. Returns the input configuration, if any. """
         config_input = None
-        if options.add_from:
+        conf_path = os.path.abspath(options.conf) if getattr(options, 'conf', None) else None
+        if getattr(options, 'add_from', None):
             self.action = '--add-from'
             config_input = options.add_from
-            self.config_output_path = os.path.abspath(options.conf)
-        elif options.export:
+            self.config_output_path = conf_path
+        elif getattr(options, 'export', None):
             self.action = '--export'
-            config_input = os.path.abspath(options.conf)
+            config_input = conf_path
             self.config_output_path = os.path.abspath(options.export)
-        elif options.print_configspec:
+        elif getattr(options, 'print_configspec', None):
             self.action = '--print-configspec'
             self.config_output_path = os.path.abspath(options.print_configspec)
-        if options.remove:
+        if getattr(options, 'remove', None):
             self.action = '--remove'
-            config_input = os.path.abspath(options.conf)
-            self.config_output_path = os.path.abspath(options.conf)
-        if options.replace_with:
+            config_input = conf_path
+            self.config_output_path = conf_path
+        if getattr(options, 'replace_with', None):
             self.action = '--replace-with'
             config_input = options.replace_with
-            self.config_output_path = os.path.abspath(options.conf)
-        if options.validate:
+            self.config_output_path = conf_path
+        if getattr(options, 'validate', None):
             self.action = '--validate'
-            config_input = os.path.abspath(options.conf)
-        if options.update_from:
+            config_input = conf_path
+        if getattr(options, 'update_from', None):
             self.action = '--update-from'
             config_input = options.update_from
-            self.config_output_path = os.path.abspath(options.conf)
+            self.config_output_path = conf_path
 
         return config_input
 
@@ -359,7 +365,7 @@ See the extension documentation for more information.
         """ Load the configuration that is the input to the action. """
         config_input_path = os.path.abspath(config_input)
         config_input_dict = configobj.ConfigObj(config_input_path, encoding='utf-8', file_error=True)
-        if options.top_level:
+        if getattr(options, 'top_level', False):
             if len(config_input_dict.sections) > 1:
                 self.parser.error(f"When specifying '--top-level', only one top level section is allowed. Found {config_input_dict.sections}.")
             return deep_copy(config_input_dict[config_input_dict.sections[0]])
@@ -371,6 +377,7 @@ See the extension documentation for more information.
         if options is not None:
             self.options = options
             self._setup_subcommand(self.parser, options)
+        options = self.options
 
         if self.section is None and self.action not in (None, '--create-example', '--print-configspec') \
                 and not getattr(options, 'type', None) and not getattr(options, 'create_example', None):
@@ -380,16 +387,21 @@ See the extension documentation for more information.
             return self._validate(out=out, err=err)
 
         if self.action == '--create-example':
-            self.default_config.filename = self.config_output_path
-            self.default_config.write()
+            self._write_config(self.default_config, '--create-example')
             return 0
 
         if self.action == '--print-configspec':
-            self.default_config.filename = self.config_output_path
-            self.default_config.write()
+            self._write_config(self.config_spec, '--print-configspec')
             return 0
 
         return self._update_config()
+
+    def _write_config(self, config, action):
+        """ Write the example or the spec; missing one is a programming error, not a user error. """
+        if config is None:
+            raise ValueError(f"No configuration is registered for '{action}'.")
+        config.filename = self.config_output_path
+        config.write()
 
     def _export(self) -> int:
         """ Export the configuration section to the output file. """

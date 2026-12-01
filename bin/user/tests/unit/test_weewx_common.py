@@ -131,10 +131,11 @@ class TestConfigurator(unittest.TestCase):
             file.write(contents)
         return path
 
-    def _build(self, options, section='FakeSection', default_config=None):
+    def _build(self, options, section='FakeSection', config_spec=None, default_config=None):
         return Configurator(self.parser,
                             options,
                             section=section,
+                            config_spec=config_spec,
                             default_config=default_config,
                             validate_section=FakeValidator().validate_section)
 
@@ -154,16 +155,60 @@ class TestConfigurator(unittest.TestCase):
         self.assertEqual(configurator.run(options), 0)
         self.assertTrue(os.path.exists(example_path))
 
-    def test_print_configspec_writes_the_default_config(self):
-        default_config = configobj.ConfigObj({'FakeSection': {'keep': 'me'}})
+    def test_print_configspec_writes_the_spec_not_the_example(self):
+        config_spec = configobj.ConfigObj({'FakeSection': {'spec_only': 'value'}})
+        default_config = configobj.ConfigObj({'FakeSection': {'example_only': 'value'}})
         spec_path = os.path.join(self.tmp_dir.name, 'spec.conf')
-        default_config.filename = spec_path
         options = FakeOptions(print_configspec=spec_path, conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'))
 
-        configurator = self._build(options, default_config=default_config)
+        configurator = self._build(options, config_spec=config_spec, default_config=default_config)
 
         self.assertEqual(configurator.run(options), 0)
-        self.assertTrue(os.path.exists(spec_path))
+        with open(spec_path, encoding='utf-8') as file_object:
+            contents = file_object.read()
+        self.assertIn('spec_only', contents)
+        self.assertNotIn('example_only', contents)
+
+    def test_create_example_from_a_parser_without_the_action_options(self):
+        # A create-example-only namespace has no conf, export or validate attribute; the shared
+        # actions must not touch the options they do not have.
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--create-example')
+        default_config = configobj.ConfigObj({'FakeSection': {'keep': 'me'}})
+        example_path = os.path.join(self.tmp_dir.name, 'example.conf')
+        options = parser.parse_args(['--create-example', example_path])
+
+        configurator = Configurator(parser,
+                                    options,
+                                    section='FakeSection',
+                                    default_config=default_config,
+                                    validate_section=FakeValidator().validate_section)
+
+        self.assertEqual(configurator.run(), 0)
+        self.assertTrue(os.path.exists(example_path))
+
+    def test_a_local_conf_flag_name_still_binds_the_shared_attribute(self):
+        parser = argparse.ArgumentParser()
+        Configurator.add_common_options(parser, conf_option='--config', conf_required=False)
+        conf_path = self._write('weewx.conf', '[FakeSection]\n    keep = me\n')
+        options = parser.parse_args(['--config', conf_path, '--validate'])
+
+        self.assertEqual(options.conf, conf_path)
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
+
+    def test_enable_without_a_type_subcommand(self):
+        parser = argparse.ArgumentParser()
+        Configurator.add_common_options(parser, enable_option=True)
+        conf_path = self._write('weewx.conf', '[FakeSection]\n    keep = me\n')
+        options = parser.parse_args(['--conf', conf_path, '--enable', 'false'])
+
+        configurator = self._build(options)
+
+        self.assertEqual(configurator.run(options), 0)
+        written = configobj.ConfigObj(conf_path, encoding='utf-8')
+        self.assertEqual(written['FakeSection']['enable'], 'False')
 
     def test_validate_is_clean(self):
         options = FakeOptions(validate=True, conf=self._write('weewx.conf', '[FakeSection]\n    keep = me\n'))

@@ -596,7 +596,7 @@ if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
 
 # All the weewx-mqtt extensions ship their own copy of the shared configuration-validation core.
 # Fail loudly when the loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 1):
+if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 2):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -3415,17 +3415,14 @@ See https://weewx-mqtt.github.io/subscribe/configurator-mode/ for more informati
         create_example = getattr(options, 'create_example', None)
         if bool(config_type) == bool(create_example):
             parser.error("Either 'service|driver' or '--create-example' is required.")
+        configuration = MQTTSubscribeConfiguration(None)
+        kwargs['config_spec'] = configuration.config_spec
+        kwargs['default_config'] = configuration.default_config
         if config_type:
             kwargs['section'] = self._get_section(config_type)
             kwargs['validate_section'] = self._validate_section
         super().__init__(parser, options, **kwargs)
-        if config_type:
-            self._check_mutually_exclusive_options(options.output, 'output', options, self.parser)
-            if config_type == 'service' and options.enable is not None:
-                self._check_mutually_exclusive_options(options.enable, 'enable', options, self.parser)
-            self._check_mutually_exclusive_options(options.no_backup, 'no-backup', options, self.parser)
         self.no_backup = bool(getattr(options, 'no_backup', False))
-        self.default_config = MQTTSubscribeConfiguration(None).default_config
 
     def _validate_section(self, section, config, *, error_msgs, warn_msgs):
         """ Validate the selected configuration section, reporting into the given lists. """
