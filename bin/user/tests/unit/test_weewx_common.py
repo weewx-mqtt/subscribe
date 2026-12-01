@@ -9,6 +9,7 @@
 # pylint: disable=missing-module-docstring, missing-class-docstring, missing-function-docstring, invalid-name
 
 import argparse
+import contextlib
 import io
 import os
 import tempfile
@@ -197,6 +198,15 @@ class TestConfigurator(unittest.TestCase):
         configurator = self._build(options)
 
         self.assertEqual(configurator.run(options, out=io.StringIO()), 0)
+
+    def test_missing_section_is_a_clean_error(self):
+        options = FakeOptions(validate=True, conf=self._write('weewx.conf', '[OtherSection]\n    keep = me\n'))
+        stderr = io.StringIO()
+
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self._build(options)
+
+        self.assertIn("Section 'FakeSection' not found", stderr.getvalue())
 
     def test_enable_without_a_type_subcommand(self):
         parser = argparse.ArgumentParser()

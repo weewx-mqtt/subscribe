@@ -370,6 +370,8 @@ See the extension documentation for more information.
                 self.parser.error(f"When specifying '--top-level', only one top level section is allowed. Found {config_input_dict.sections}.")
             return deep_copy(config_input_dict[config_input_dict.sections[0]])
 
+        if self.section not in config_input_dict:
+            self.parser.error(f"Section '{self.section}' not found in '{config_input_path}'.")
         return deep_copy(config_input_dict[self.section])
 
     def run(self, options=None, out=None, err=None) -> int:
