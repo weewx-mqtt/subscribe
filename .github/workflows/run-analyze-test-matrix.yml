@@ -16,7 +16,7 @@ jobs:
       lint-paths: './bin/user/mqttsubscribe.py ./bin/user/weewx_common.py ./bin/user/mqttcommon.py'
       common-repos: |
         https://github.com/weewx-mqtt/mqttcommon v1
-        https://github.com/weewx-extensions/weewx-common v0.2.0
+        https://github.com/weewx-extensions/weewx-common v1.2.0
       function-test: true
       integration-test: true
       e2e-test: true
@@ -36,7 +36,7 @@ jobs:
       lint-paths: './bin/user/mqttsubscribe.py ./bin/user/weewx_common.py ./bin/user/mqttcommon.py'
       common-repos: |
         https://github.com/weewx-mqtt/mqttcommon v1
-        https://github.com/weewx-extensions/weewx-common v0.2.0
+        https://github.com/weewx-extensions/weewx-common v1.2.0
       # pylint cannot validate the v2 API code against paho-mqtt 1.6.1 (E1101/E1123 are false positives),
       # so this job reports lint findings without failing. The main job is the lint gate.
       lint-fail: false
