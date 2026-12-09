@@ -600,7 +600,7 @@ if getattr(weewx_common, 'WEEWX_COMMON_API', (0, 0)) < (1, 2):
     raise ImportError("user.weewx_common is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
-VERSION = "3.5.0-rc01a"
+VERSION = "3.5.0-rc02a"
 DRIVER_NAME = 'MQTTSubscribeDriver'
 DRIVER_VERSION = VERSION
 
