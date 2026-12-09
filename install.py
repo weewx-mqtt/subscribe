@@ -13,7 +13,7 @@ import weeutil
 
 from weecfg.extension import ExtensionInstaller
 
-VERSION = "3.4.1-rc01a"
+VERSION = "3.5.0-rc01a"
 
 MQTTSUBSCRIBE_CONFIG = """
 
