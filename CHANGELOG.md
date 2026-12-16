@@ -6,34 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-- B5 (optional, separate): `apply_value_type_validation(section, typed_checks, *, error_msgs, ...)`,
-  an additional `configobj.validate.Validator`-based value-type layer on top of structural checks;
-  it now lives in `mqttsubscribe.py` alongside the structural core it extends;
-  layer-1 unchanged; `REPLACE_ME`/`NOT_SET` skipped; not wired into `_check_deprecated_options`.
+### Fixed
 
-- `REPLACE_ME` policy clarified: in user config it means 'must be replaced' (scalar ->
-  `A value is required for ...`; `REPLACE_ME` subsection -> `A value is required for ...REPLACE_ME.`);
-  in `CONFIG_SPEC_TEXT` it marks an arbitrary-name template section/key. `REPLACE_ME_TOO`
-  (second `[[topics]]` example) and `NOT_SET` are documentation defaults, not checked sentinels;
-  `name = REPLACE_ME`/`type = REPLACE_ME` are `CONFIG_SPEC_TEXT` defaults and don't trip checks on real config.
+- `stop_on_validation_errors` now defaults to `false` in the install template, example
+  configuration and configuration spec, matching the documented runtime default. The shipped
+  template previously set it to `true`.
+- `[[weewx]]` is no longer reported as an unknown option; it is validated by the WeeWX
+  configuration handling, which reports a missing `group` or `unit_system` or an invalid unit
+  system.
+- Configuration validation recognizes a message subsection renamed with `callback_config_name`
+  (set on `[[topics]]` or for a topic) and validates it against the message schema instead of
+  reporting it as unknown.
+- The example configuration now includes `wait_for_thread_shutdown`.
 
-- `[[weewx]]` is no longer reported as an unknown option; it is validated semantically by
-  `ManageWeewxConfig` (`119001-119003`: missing `group`, missing `unit_system`, invalid unit
-  system). Structural checking is carved out via `ConfigValidator.carve_out_sections`.
+### Added
 
-- `stop_on_validation_errors` default is now explicitly `false` everywhere: `CONFIG_SPEC_TEXT`,
-  `install.py`, generated `mqttsubscribe.example.conf`, runtime fallback, docs. Previously the
-  shipped value and `CONFIG_SPEC_TEXT` were `true` while the runtime default was `false`.
-
-- Internal: configuration validation (`MQTTSubscribeConfiguration`) now wraps a reusable
-  `ConfigValidator` (`bin/user/weewx_common.py`); the `stop_on_validation_errors` policy is
-  factored into `apply_stop_on_validation_errors`. No user-facing behavior change.
-
-- Direct logging now comes from the shared `user.mqttcommon` (API 1.3).
 - Documented how `clean_session`, `clean_start` and `clientid` affect QoS 1 and 2 messages
   across a restart.
-- Internal: resolved topic configuration is read directly by the remaining call sites,
-  the service and driver share their shutdown tail, and test setup is shared across the suites.
 
 ## [3.4.0]
 
