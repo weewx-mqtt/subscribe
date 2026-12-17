@@ -65,17 +65,19 @@ class TestDefaultConfiguration(unittest.TestCase):
     # Default is false.
     log_mqtt = false
     
-    # password for broker authentication.
-    # Default is None.
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password = ""
     
     # The port to connect to.
     # Default is 1883.
     port = 1883
     
-    # username for broker authentication.
-    # Default is None.
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username = ""
     
     # The time in seconds to wait for a thread to shut down.
     # Default is 10.
@@ -173,6 +175,11 @@ class TestDefaultConfiguration(unittest.TestCase):
         for config_line in SUT.default_config.write()[5:]:
             self.assertEqual(config_line, expected_config.split('\n')[i])
             i += 1
+
+    def test_shipped_credentials_are_unset(self):
+        spec_section = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())['MQTTSubscribe']
+        self.assertEqual(spec_section['username'], '')
+        self.assertEqual(spec_section['password'], '')
 
     def test_A_default_configuration_too_many_options_to_delete(self):
         self.assertAlmostEqualssave_config_spec_text = None

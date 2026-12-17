@@ -8,8 +8,8 @@
     host = <replace.me>
     port = 1883
     keepalive = 60
-    username = None
-    password = None
+    username =
+    password =
     binding = loop
     
     [[topics]]

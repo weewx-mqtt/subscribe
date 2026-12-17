@@ -34,7 +34,9 @@ The default is 1.
 
 ### password
 
-password for broker authentication. The default is `None`.
+The password for broker authentication.
+Set both `username` and `password`, or neither.
+The default is unset.
 
 ### port
 
@@ -47,7 +49,9 @@ Default is `false`.
 
 ### username
 
-username for broker authentication. The default is `None`.
+The username for broker authentication.
+Set both `username` and `password`, or neither.
+The default is unset; leave both unset when the broker allows anonymous access.
 
 ### wait_for_thread_shutdown
 

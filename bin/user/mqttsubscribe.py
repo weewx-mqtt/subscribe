@@ -49,9 +49,10 @@ CONFIG_SPEC_TEXT = """ \
     # Default is false.
     log_mqtt = false
 
-    # password for broker authentication.
-    # Default is None.
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password =
 
     # The port to connect to.
     # Default is 1883.
@@ -62,9 +63,10 @@ CONFIG_SPEC_TEXT = """ \
     # Default is MQTTv311,
     protocol = MQTTv311
 
-    # username for broker authentication.
-    # Default is None.
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username =
 
     # Less common options follow
 
@@ -2059,8 +2061,8 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
             'keepalive': to_int(service_dict.get('keepalive', 60)),
             'port': to_int(service_dict.get('port', 1883)),
             'protocol': protocol,
-            'username': service_dict.get('username', None),
-            'password': service_dict.get('password', None),
+            'username': service_dict.get('username') or None,
+            'password': service_dict.get('password') or None,
             'min_delay': to_int(service_dict.get('min_delay', 1)),
             'max_delay': to_int(service_dict.get('max_delay', 120)),
             'log_mqtt': to_bool(service_dict.get('log_mqtt', service_dict.get('log', False))),

@@ -38,13 +38,15 @@ Then the configuration would look something like this.
     # Default is: 60
     keepalive = 60
 
-    # username for broker authentication.
-    # Default is: None
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username =
 
-    # password for broker authentication.
-    # Default is: None
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password =
 
     [[topics]]
         # Units for MQTT payloads without unit value.
@@ -131,13 +133,15 @@ Then the configuration would look something like this.
     # Default is: 60
     keepalive = 60
 
-    # username for broker authentication.
-    # Default is: None
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username =
 
-    # password for broker authentication.
-    # Default is: None
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password =
 
 
     [[topics]]
@@ -213,13 +217,15 @@ Then the configuration would look something like this.
     # Default is: 60
     keepalive = 60
 
-    # username for broker authentication.
-    # Default is: None
-    username = None
+    # The username for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    username =
 
-    # password for broker authentication.
-    # Default is: None
-    password = None
+    # The password for broker authentication.
+    # Set both username and password, or neither.
+    # Default is unset; leave both unset when the broker allows anonymous access.
+    password =
 
     [[topics]]
         # Units for MQTT payloads without unit value.

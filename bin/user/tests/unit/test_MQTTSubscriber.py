@@ -164,6 +164,19 @@ class TestInitialization(BaseTestClass):
             SUT.client.connect.assert_called_once()
 
     @staticmethod
+    def test_blank_username_and_password_are_unset():
+        # ConfigObj parses a shipped blank option as an empty string, not None.
+        config = create_subscriber_config(host='host', keepalive=60, port=1883,
+                                          username='', password='', archive_topic=None)
+
+        mock_logger = mock.Mock(spec=Logger)
+
+        with patched_subscriber():
+            SUT = MQTTSubscriberTest(config, mock_logger)
+            SUT.client.username_pw_set.assert_not_called()
+            SUT.client.connect.assert_called_once()
+
+    @staticmethod
     def test_username_and_password_set():
         host = 'host'
         port = random.randint(1000, 9999)
