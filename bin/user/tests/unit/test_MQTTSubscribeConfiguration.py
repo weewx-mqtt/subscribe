@@ -9,6 +9,10 @@ import unittest
 
 import configobj
 
+import test_weewx_stubs
+# setup stubs before importing MQTTSubscribe
+test_weewx_stubs.setup_stubs()
+
 import user.mqttsubscribe
 from user.mqttsubscribe import MQTTSubscribeConfiguration, CONFIG_SPEC_TEXT
 
