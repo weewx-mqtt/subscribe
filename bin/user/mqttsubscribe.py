@@ -590,7 +590,7 @@ from weewx.engine import StdEngine, StdService
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 3):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -2261,7 +2261,8 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
             threading.current_thread().name = f"MQTTSubscribe-{threading.get_native_id()}"
 
         self.logger.info(self.on_connect_rc_message_id,
-                         self.log_messages[self.on_connect_rc_message_id].format(rc=rc, error_string=mqtt.error_string(rc)))
+                         self.log_messages[self.on_connect_rc_message_id].format(
+                             rc=rc, error_string=mqttcommon.reason_code_string(self.api, 'on_connect', rc)))
         self.logger.info(self.on_connect_flags_message_id,
                          self.log_messages[self.on_connect_flags_message_id].format(flags=str(flags)))
 
@@ -2272,7 +2273,8 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self._subscribe(client)
 
     def _on_disconnect(self, _client, _userdata, rc, _properties):
-        msg_text = self.log_messages[self.on_disconnect_message_id].format(rc=rc, error_string=mqtt.error_string(rc))
+        msg_text = self.log_messages[self.on_disconnect_message_id].format(
+            rc=rc, error_string=mqttcommon.reason_code_string(self.api, 'on_disconnect', rc))
         if int(rc) == 0:
             self.logger.info(self.on_disconnect_message_id, msg_text)
         else:

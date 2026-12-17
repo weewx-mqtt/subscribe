@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Log connection and disconnect failures with their MQTT v5 reason code description
+  instead of paho's generic `Unknown error`.
 - `stop_on_validation_errors` now defaults to `false` in the install template, example
   configuration and configuration spec, matching the documented runtime default. The shipped
   template previously set it to `true`.

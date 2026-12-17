@@ -18,9 +18,16 @@ import configobj
 import paho.mqtt
 import paho.mqtt.client as mqtt
 
+try:
+    from paho.mqtt import packettypes as _mqtt_packettypes
+    from paho.mqtt import reasoncodes as _mqtt_reasoncodes
+except ImportError:  # paho mqtt v1 has no MQTT v5 reason codes
+    _mqtt_packettypes = None
+    _mqtt_reasoncodes = None
+
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-MQTTCOMMON_API = (1, 3)
+MQTTCOMMON_API = (1, 4)
 
 API_V1 = 'v1'
 API_V2_MQTT3 = 'v2-mqtt3'
@@ -705,6 +712,42 @@ def adapt_callback(api, event, callback):
         return v2_adapter(callback)
 
     raise ValueError(f"Invalid api, {api}.")
+
+
+def _v2_reason_code_name(event, rc):
+    """ Return the MQTT v5 reason code name, or None when it cannot be mapped. """
+    if _mqtt_reasoncodes is None:
+        return None
+    # paho 2.x calls it ReasonCode; 1.6.1 only has ReasonCodes.
+    reason_code = getattr(_mqtt_reasoncodes, 'ReasonCode', None)
+    if reason_code is None:
+        reason_code = getattr(_mqtt_reasoncodes, 'ReasonCodes', None)
+    if reason_code is None:
+        return None
+    packet_type = (_mqtt_packettypes.PacketTypes.CONNACK
+                   if event == 'on_connect' else _mqtt_packettypes.PacketTypes.DISCONNECT)
+    try:
+        return reason_code(packet_type, identifier=int(rc)).getName()
+    except (KeyError, ValueError, AssertionError):
+        return None
+
+
+def reason_code_string(api, event, rc):
+    """ Return the paho description of a connect or disconnect result code.
+
+        The v2 callback api hands the callbacks an MQTT v5 reason code, which
+        legacy error_string() does not know; the v1 api keeps its legacy codes. """
+    if api not in (API_V1, API_V2_MQTT3, API_V2_MQTT5):
+        raise ValueError(f"Invalid api, {api}.")
+    if event not in ('on_connect', 'on_disconnect'):
+        raise ValueError(f"Invalid event, {event}.")
+
+    text = rc.getName() if hasattr(rc, 'getName') else None
+    if text is None and api in (API_V2_MQTT3, API_V2_MQTT5):
+        text = _v2_reason_code_name(event, rc)
+    if text is None:
+        text = mqtt.error_string(int(rc))
+    return text if text.endswith('.') else f'{text}.'
 
 
 def apply_credentials(client, username, password):

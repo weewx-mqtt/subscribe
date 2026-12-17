@@ -52,7 +52,9 @@ class CallbackTestBase(BaseTestClass):
 
                 self.assertEqual(SUT.logger.info.call_count, 17)
                 mock_logger.info.assert_any_call(
-                    self.log_base + 1, f"Connected with result code {rc}, {user.mqttsubscribe.mqtt.error_string(rc)}")
+                    self.log_base + 1,
+                    f"Connected with result code {rc}, "
+                    f"{user.mqttcommon.reason_code_string(self.api, 'on_connect', rc)}")
                 mock_logger.info.assert_any_call(self.log_base + 2, f"Connection flags: {flags}.")
 
     def test_on_disconnect(self):
@@ -71,7 +73,8 @@ class CallbackTestBase(BaseTestClass):
                     # A non-zero result code is an error, and names the error.
                     SUT.logger.error.assert_called_with(
                         self.log_base + 3,
-                        f"Disconnected with result code {rc}, {user.mqttsubscribe.mqtt.error_string(rc)}")
+                        f"Disconnected with result code {rc}, "
+                        f"{user.mqttcommon.reason_code_string(self.api, 'on_disconnect', rc)}")
 
     def test_on_subscribe(self):
         mock_logger = mock.Mock(spec=Logger)

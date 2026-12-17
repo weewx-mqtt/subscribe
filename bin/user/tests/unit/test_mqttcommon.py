@@ -474,6 +474,61 @@ class TestAdaptCallback(unittest.TestCase):
         self.assertEqual(error.exception.args[0], 'Invalid api, invalid.')
 
 
+class TestReasonCodeString(unittest.TestCase):
+    def test_v2_mqtt5_connect_reason_code(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_connect', 128),
+            'Unspecified error.')
+
+    def test_v2_mqtt5_connect_success(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_connect', 0),
+            'Success.')
+
+    def test_v2_mqtt5_disconnect_success(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_disconnect', 0),
+            'Normal disconnection.')
+
+    def test_v2_mqtt5_disconnect_failure(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_disconnect', 135),
+            'Not authorized.')
+
+    def test_v2_mqtt3_uses_the_converted_reason_code(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT3, 'on_connect', 136),
+            'Server unavailable.')
+
+    def test_v1_keeps_the_legacy_error_string(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V1, 'on_disconnect', 7),
+            user.mqttcommon.mqtt.error_string(7))
+
+    def test_accepts_a_reason_code_object(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_disconnect',
+                                               mock.Mock(getName=mock.Mock(return_value='Unspecified error'))),
+            'Unspecified error.')
+
+    def test_unknown_v5_code_falls_back_to_error_string(self):
+        self.assertEqual(
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V2_MQTT5, 'on_connect', 5),
+            user.mqttcommon.mqtt.error_string(5))
+
+    def test_invalid_event(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.reason_code_string(user.mqttcommon.API_V1, 'invalid', 0)
+
+        self.assertEqual(error.exception.args[0], 'Invalid event, invalid.')
+
+    def test_invalid_api(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.reason_code_string('invalid', 'on_connect', 0)
+
+        self.assertEqual(error.exception.args[0], 'Invalid api, invalid.')
+
+
 class TestApplyCredentials(unittest.TestCase):
     @staticmethod
     def test_credentials_set():
@@ -646,7 +701,7 @@ class TestApiLevel(unittest.TestCase):
     def test_api_level(self):
         # Bump deliberately when adding or changing shared surface, and raise the
         # consumers' required level in the same round.
-        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 3))
+        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 4))
 
 
 class TestLogger(unittest.TestCase):
