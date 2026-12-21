@@ -170,7 +170,7 @@ class TestDefaultConfiguration(unittest.TestCase):
         # The second topic to subscribe to
         # Use this and the above topic section as a template to configure additional topics.
         # If no additional topics are needed, remove this section
-        [[[REPLACE_ME_TOO]]]'''  # noqa: W293, E501 - Need to match example that is created
+        [[[REPLACE_ME_TOO]]]'''  # noqa: W291 W293, E501 - Need to match example that is created
 
         SUT = MQTTSubscribeConfiguration(None)
 
