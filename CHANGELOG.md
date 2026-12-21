@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Add opt-in `send_username_without_password` authentication for brokers that accept a username without a password.
+
 ### Fixed
 
 - The shipped `username` and `password` options are blank and treated as unset, so a default

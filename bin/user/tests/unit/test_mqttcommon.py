@@ -529,6 +529,45 @@ class TestReasonCodeString(unittest.TestCase):
         self.assertEqual(error.exception.args[0], 'Invalid api, invalid.')
 
 
+class TestValidateUsernameOnly(unittest.TestCase):
+    def test_accepts_none_password(self):
+        self.assertIsNone(user.mqttcommon.validate_username_only('username', None))
+
+    def test_accepts_empty_password(self):
+        self.assertIsNone(user.mqttcommon.validate_username_only('username', ''))
+
+    def test_rejects_missing_username(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.validate_username_only(None, None)
+
+        self.assertNotIn('None', str(error.exception))
+
+    def test_rejects_empty_username(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.validate_username_only('', None)
+
+        self.assertNotIn('secret', str(error.exception))
+
+    def test_rejects_non_string_username(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.validate_username_only(0, 'secret-password')
+
+        self.assertNotIn('secret-password', str(error.exception))
+
+    def test_rejects_nonempty_password_without_leaking_credentials(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.validate_username_only('secret-username', 'secret-password')
+
+        self.assertNotIn('secret-username', str(error.exception))
+        self.assertNotIn('secret-password', str(error.exception))
+
+    def test_rejects_non_string_password(self):
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.validate_username_only('secret-username', 0)
+
+        self.assertNotIn('secret-username', str(error.exception))
+
+
 class TestApplyCredentials(unittest.TestCase):
     @staticmethod
     def test_credentials_set():
@@ -559,6 +598,56 @@ class TestApplyCredentials(unittest.TestCase):
         client = mock.Mock()
 
         user.mqttcommon.apply_credentials(client, None, None)
+
+        client.username_pw_set.assert_not_called()
+
+    @staticmethod
+    def test_explicit_false_preserves_pair_credentials():
+        client = mock.Mock()
+
+        user.mqttcommon.apply_credentials(client, 'username', 'password', username_only=False)
+
+        client.username_pw_set.assert_called_once_with('username', 'password')
+
+    @staticmethod
+    def test_username_only_with_missing_password():
+        client = mock.Mock()
+
+        user.mqttcommon.apply_credentials(client, 'username', None, username_only=True)
+
+        client.username_pw_set.assert_called_once_with('username', None)
+
+    @staticmethod
+    def test_username_only_with_empty_password():
+        client = mock.Mock()
+
+        user.mqttcommon.apply_credentials(client, 'username', '', username_only=True)
+
+        client.username_pw_set.assert_called_once_with('username', None)
+
+    def test_username_only_rejects_missing_username_without_calling_paho(self):
+        client = mock.Mock()
+
+        with self.assertRaises(ValueError):
+            user.mqttcommon.apply_credentials(client, None, None, username_only=True)
+
+        client.username_pw_set.assert_not_called()
+
+    def test_username_only_rejects_password_without_leaking_credentials(self):
+        client = mock.Mock()
+
+        with self.assertRaises(ValueError) as error:
+            user.mqttcommon.apply_credentials(client, 'secret-username', 'secret-password', username_only=True)
+
+        self.assertNotIn('secret-username', str(error.exception))
+        self.assertNotIn('secret-password', str(error.exception))
+        client.username_pw_set.assert_not_called()
+
+    def test_rejects_non_bool_mode(self):
+        client = mock.Mock()
+
+        with self.assertRaises(TypeError):
+            user.mqttcommon.apply_credentials(client, 'username', 'password', username_only='false')
 
         client.username_pw_set.assert_not_called()
 
@@ -701,7 +790,7 @@ class TestApiLevel(unittest.TestCase):
     def test_api_level(self):
         # Bump deliberately when adding or changing shared surface, and raise the
         # consumers' required level in the same round.
-        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 4))
+        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 5))
 
 
 class TestLogger(unittest.TestCase):

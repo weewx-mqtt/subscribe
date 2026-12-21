@@ -27,7 +27,7 @@ except ImportError:  # paho mqtt v1 has no MQTT v5 reason codes
 
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-MQTTCOMMON_API = (1, 4)
+MQTTCOMMON_API = (1, 5)
 
 API_V1 = 'v1'
 API_V2_MQTT3 = 'v2-mqtt3'
@@ -750,9 +750,22 @@ def reason_code_string(api, event, rc):
     return text if text.endswith('.') else f'{text}.'
 
 
-def apply_credentials(client, username, password):
-    """ Set the client credentials when both are configured. """
-    if username is not None and password is not None:
+def validate_username_only(username, password):
+    """ Validate credentials for username-only authentication. """
+    if not isinstance(username, str) or not username:
+        raise ValueError('Username-only authentication requires a non-empty username.')
+    if password is not None and (not isinstance(password, str) or password != ''):
+        raise ValueError('Username-only authentication cannot use a password.')
+
+
+def apply_credentials(client, username, password, *, username_only=False):
+    """ Set credentials, with an explicit username-only mode. """
+    if not isinstance(username_only, bool):
+        raise TypeError('username_only must be a bool.')
+    if username_only:
+        validate_username_only(username, password)
+        client.username_pw_set(username, None)
+    elif username is not None and password is not None:
         client.username_pw_set(username, password)
 
 

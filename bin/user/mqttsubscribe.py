@@ -50,7 +50,7 @@ CONFIG_SPEC_TEXT = """ \
     log_mqtt = false
 
     # The password for broker authentication.
-    # Set both username and password, or neither.
+    # Set both username and password, or neither, unless send_username_without_password is true.
     # Default is unset; leave both unset when the broker allows anonymous access.
     password =
 
@@ -64,9 +64,15 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
-    # Set both username and password, or neither.
+    # Set both username and password, or neither, unless send_username_without_password is true.
     # Default is unset; leave both unset when the broker allows anonymous access.
     username =
+
+    # Send the username without a password.
+    # Requires a non-empty username and an unset or empty password.
+    # For example, some brokers expect an API key in the username field.
+    # Default is false.
+    send_username_without_password = false
 
     # Less common options follow
 
@@ -592,7 +598,7 @@ from weewx.engine import StdEngine, StdService
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 5):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -1992,6 +1998,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         32018: "MQTT initialization complete.",
         32019: "Subscribing to {topic}, mid {mid}, result code {result}.",
         32020: "Connecting to {host}:{port}.",
+        32021: "Username-only authentication; username value hidden.",
         # paho callback messages, the message ids are per api variant
         62001: "Connected with result code {rc}, {error_string}",
         62002: "Connection flags: {flags}.",
@@ -2020,6 +2027,9 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
 
     def __init__(self, service_dict, logger, *, api=None):
         self.logger = logger
+        send_username_without_password = to_bool(service_dict.get('send_username_without_password', False))
+        if send_username_without_password:
+            mqttcommon.validate_username_only(service_dict.get('username'), service_dict.get('password'))
 
         protocol_string = service_dict.get('protocol', 'MQTTv311')
         protocol = mqttcommon.parse_protocol(protocol_string)
@@ -2030,6 +2040,8 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
          self.on_subscribe_message_id) = self.callback_message_ids[self.api]
 
         exclude_keys = ['password']
+        if send_username_without_password:
+            exclude_keys.append('username')
         sanitized_service_dict = {k: service_dict[k] for k in set(list(service_dict.keys())) - set(exclude_keys)}
         self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(sanitized_service_dict=sanitized_service_dict))
 
@@ -2063,6 +2075,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
             'protocol': protocol,
             'username': service_dict.get('username') or None,
             'password': service_dict.get('password') or None,
+            'send_username_without_password': send_username_without_password,
             'min_delay': to_int(service_dict.get('min_delay', 1)),
             'max_delay': to_int(service_dict.get('max_delay', 120)),
             'log_mqtt': to_bool(service_dict.get('log_mqtt', service_dict.get('log', False))),
@@ -2077,7 +2090,10 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self.logger.info(32007, MQTTSubscriber.log_messages[32007].format(port=mqtt_options['port']))
         self.logger.info(32008, MQTTSubscriber.log_messages[32008].format(protocol=protocol_string))
         self.logger.info(32009, MQTTSubscriber.log_messages[32009].format(keepalive=mqtt_options['keepalive']))
-        self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
+        if mqtt_options['send_username_without_password']:
+            self.logger.info(32021, MQTTSubscriber.log_messages[32021])
+        else:
+            self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
         self.logger.info(32011, MQTTSubscriber.log_messages[32011].format(min_delay=mqtt_options['min_delay']))
         self.logger.info(32012, MQTTSubscriber.log_messages[32012].format(max_delay=mqtt_options['max_delay']))
         if mqtt_options['password'] is not None:
@@ -2140,7 +2156,10 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
 
         self.set_callbacks(mqtt_options)
 
-        mqttcommon.apply_credentials(self.client, mqtt_options['username'], mqtt_options['password'])
+        mqttcommon.apply_credentials(self.client,
+                                     mqtt_options['username'],
+                                     mqtt_options['password'],
+                                     username_only=mqtt_options['send_username_without_password'])
 
         mqttcommon.configure_reconnect_delay(self.client,
                                              min_delay=mqtt_options['min_delay'],
@@ -2809,6 +2828,30 @@ class MQTTSubscribeConfiguration(ConfigValidator):
         self.topic_as_field_deprecated_options = configobj.ConfigObj(
             MQTTSubscribeConfiguration.deprecated_options.get('topics', {}))
         self.topic_as_field_deprecated_options.merge(MQTTSubscribeConfiguration.field_deprecated_options)
+
+    def validate(self, parent, hierarchy, section, *, section_configspec, section_deprecated_options,
+                 error_msgs, warn_msgs):
+        """ Validate structure and username-only authentication settings. """
+        super().validate(parent, hierarchy, section,
+                         section_configspec=section_configspec,
+                         section_deprecated_options=section_deprecated_options,
+                         error_msgs=error_msgs,
+                         warn_msgs=warn_msgs)
+
+        if parent not in (self.root_section, 'MQTTSubscribeService', 'MQTTSubscribeDriver'):
+            return
+
+        try:
+            send_username_without_password = to_bool(section.get('send_username_without_password', False))
+        except (TypeError, ValueError):
+            error_msgs.append("Invalid 'send_username_without_password' option; expected a boolean.")
+            return
+
+        if send_username_without_password:
+            try:
+                mqttcommon.validate_username_only(section.get('username'), section.get('password'))
+            except ValueError as error:
+                error_msgs.append(str(error))
 
     @property
     def default_config(self):

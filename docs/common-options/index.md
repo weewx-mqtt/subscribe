@@ -35,7 +35,8 @@ The default is 1.
 ### password
 
 The password for broker authentication.
-Set both `username` and `password`, or neither.
+When `send_username_without_password` is `false` or unset, set both `username` and `password`, or neither.
+When the option is `true`, leave `password` unset or empty.
 The default is unset.
 
 ### port
@@ -47,10 +48,27 @@ The port to connect to. The default  is `1883`.
 Controls if validation errors raise an exception (stopping WeeWX from starting) or only logged.
 Default is `false`.
 
+### send_username_without_password
+
+Set to `true` to send `username` without a password. Requires a non-empty `username`
+and an absent or empty `password`. Use only when the broker supports username-only
+authentication. A typical use is a broker that expects an API key in the `username` field.
+
+```ini
+username = YOUR_API_KEY
+password =
+send_username_without_password = true
+```
+
+When `false` or unset, the existing behavior is unchanged: set both `username` and
+`password`, or neither. The username value is not logged in this mode. TLS behavior
+is unchanged. The default is `false`.
+
 ### username
 
 The username for broker authentication.
-Set both `username` and `password`, or neither.
+When `send_username_without_password` is `true`, this must be non-empty and `password` must be unset or empty.
+Otherwise, set both `username` and `password`, or neither.
 The default is unset; leave both unset when the broker allows anonymous access.
 
 ### wait_for_thread_shutdown
