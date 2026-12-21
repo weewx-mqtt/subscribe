@@ -2821,7 +2821,7 @@ class MQTTSubscribeConfiguration(ConfigValidator):
 
 '''
 
-        config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())
+        config_spec = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines(), write_empty_values=True)
 
         remove_items = {
             'archive_interval': ['MQTTSubscribe'],
