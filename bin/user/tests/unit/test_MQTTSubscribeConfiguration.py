@@ -72,7 +72,7 @@ class TestDefaultConfiguration(unittest.TestCase):
     # The password for broker authentication.
     # Set both username and password, or neither.
     # Default is unset; leave both unset when the broker allows anonymous access.
-    password = ""
+    password = 
     
     # The port to connect to.
     # Default is 1883.
@@ -81,7 +81,7 @@ class TestDefaultConfiguration(unittest.TestCase):
     # The username for broker authentication.
     # Set both username and password, or neither.
     # Default is unset; leave both unset when the broker allows anonymous access.
-    username = ""
+    username = 
     
     # The time in seconds to wait for a thread to shut down.
     # Default is 10.
@@ -95,7 +95,7 @@ class TestDefaultConfiguration(unittest.TestCase):
         enable = false
         
         # Path to the Certificate Authority certificate files that are to be treated as trusted by this client.
-        ca_certs = ""
+        ca_certs = 
         
         # The PEM encoded client certificate and private keys.
         # Default is None
