@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Support username-only authentication when the password is unset or empty. Such configurations
+  previously attempted an anonymous connection.
+
 ### Fixed
 
 - The shipped `username` and `password` options are blank and treated as unset, so a default

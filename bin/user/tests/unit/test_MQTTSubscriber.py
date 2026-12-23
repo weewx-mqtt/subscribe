@@ -136,20 +136,6 @@ class TestInitialization(BaseTestClass):
             SUT.client.connect.assert_called_once()
 
     @staticmethod
-    def test_password_None():
-        host = 'host'
-        port = random.randint(1000, 9999)
-        keepalive = random.randint(1, 10)
-        config = create_subscriber_config(host=host, keepalive=keepalive, port=port, username=random_string(), password=None, archive_topic=None)
-
-        mock_logger = mock.Mock(spec=Logger)
-
-        with patched_subscriber():
-            SUT = MQTTSubscriberTest(config, mock_logger)
-            SUT.client.username_pw_set.assert_not_called()
-            SUT.client.connect.assert_called()
-
-    @staticmethod
     def test_username_and_password_None():
         host = 'host'
         port = random.randint(1000, 9999)
@@ -190,6 +176,38 @@ class TestInitialization(BaseTestClass):
         with patched_subscriber():
             SUT = MQTTSubscriberTest(config, mock_logger)
             SUT.client.username_pw_set.assert_called_once_with(username, password)
+            SUT.client.connect.assert_called_once()
+            mock_logger.info.assert_any_call(
+                32010, MQTTSubscriber.log_messages[32010].format(username=username))
+
+    def test_username_without_password(self):
+        username = random_string()
+        for include_password in (False, True):
+            with self.subTest(include_password=include_password):
+                config_lines = ['[MQTTSubscribe]', f'    username = {username}']
+                if include_password:
+                    config_lines.append('    password =')
+                config_lines.extend(['    [[topics]]', '        [[[station]]]'])
+                config = configobj.ConfigObj(config_lines)['MQTTSubscribe']
+                mock_logger = mock.Mock(spec=Logger)
+
+                with patched_subscriber():
+                    SUT = MQTTSubscriberTest(config, mock_logger)
+                    SUT.client.username_pw_set.assert_called_once_with(username, None)
+                    SUT.client.connect.assert_called_once()
+                    mock_logger.info.assert_any_call(32021, MQTTSubscriber.log_messages[32021])
+
+                self.assertNotIn(username, str(mock_logger.mock_calls))
+
+    @staticmethod
+    def test_literal_none_password_is_not_unset():
+        username = random_string()
+        config = create_subscriber_config(username=username, password='None')
+        mock_logger = mock.Mock(spec=Logger)
+
+        with patched_subscriber():
+            SUT = MQTTSubscriberTest(config, mock_logger)
+            SUT.client.username_pw_set.assert_called_once_with(username, 'None')
             SUT.client.connect.assert_called_once()
 
     def test_clean_start_not_valid(self):

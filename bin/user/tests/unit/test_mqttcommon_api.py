@@ -22,7 +22,7 @@ class TestApiCheck(unittest.TestCase):
         test_weewx_stubs.setup_stubs()
 
     def test_stale_mqttcommon_raises_at_import(self):
-        with mock.patch.object(user.mqttcommon, 'MQTTCOMMON_API', (0, 0)):
+        with mock.patch.object(user.mqttcommon, 'MQTTCOMMON_API', (1, 4)):
             with self.assertRaises(ImportError):
                 importlib.reload(user.mqttsubscribe)
 

@@ -49,9 +49,13 @@ CONFIG_SPEC_TEXT = """ \
     # Default is false.
     log_mqtt = false
 
+    # Supported authentication depends on the broker:
+    # - Leave username and password unset for anonymous access.
+    # - Set only username for username-only authentication (i.e. API key).
+    # - Set both username and password for username/password authentication.
+    #
     # The password for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     password =
 
     # The port to connect to.
@@ -64,8 +68,7 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     username =
 
     # Less common options follow
@@ -592,7 +595,7 @@ from weewx.engine import StdEngine, StdService
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 4):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 5):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -1992,6 +1995,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         32018: "MQTT initialization complete.",
         32019: "Subscribing to {topic}, mid {mid}, result code {result}.",
         32020: "Connecting to {host}:{port}.",
+        32021: "Username-only authentication; username value hidden.",
         # paho callback messages, the message ids are per api variant
         62001: "Connected with result code {rc}, {error_string}",
         62002: "Connection flags: {flags}.",
@@ -2020,6 +2024,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
 
     def __init__(self, service_dict, logger, *, api=None):
         self.logger = logger
+        username_only = bool(service_dict.get('username')) and not service_dict.get('password')
 
         protocol_string = service_dict.get('protocol', 'MQTTv311')
         protocol = mqttcommon.parse_protocol(protocol_string)
@@ -2030,6 +2035,8 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
          self.on_subscribe_message_id) = self.callback_message_ids[self.api]
 
         exclude_keys = ['password']
+        if username_only:
+            exclude_keys.append('username')
         sanitized_service_dict = {k: service_dict[k] for k in set(list(service_dict.keys())) - set(exclude_keys)}
         self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(sanitized_service_dict=sanitized_service_dict))
 
@@ -2077,7 +2084,10 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self.logger.info(32007, MQTTSubscriber.log_messages[32007].format(port=mqtt_options['port']))
         self.logger.info(32008, MQTTSubscriber.log_messages[32008].format(protocol=protocol_string))
         self.logger.info(32009, MQTTSubscriber.log_messages[32009].format(keepalive=mqtt_options['keepalive']))
-        self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
+        if username_only:
+            self.logger.info(32021, MQTTSubscriber.log_messages[32021])
+        else:
+            self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
         self.logger.info(32011, MQTTSubscriber.log_messages[32011].format(min_delay=mqtt_options['min_delay']))
         self.logger.info(32012, MQTTSubscriber.log_messages[32012].format(max_delay=mqtt_options['max_delay']))
         if mqtt_options['password'] is not None:
