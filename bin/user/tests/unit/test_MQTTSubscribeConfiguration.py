@@ -84,9 +84,13 @@ class TestDefaultConfiguration(unittest.TestCase):
     # Default is false.
     log_mqtt = false
     
+    # Supported authentication depends on the broker:
+    # - Leave username and password unset for anonymous access.
+    # - Set only username for username-only authentication (i.e. API key).
+    # - Set both username and password for username/password authentication.
+    #
     # The password for broker authentication.
-    # Set both username and password, or neither, unless send_username_without_password is true.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     password = ""
     
     # The port to connect to.
@@ -94,16 +98,9 @@ class TestDefaultConfiguration(unittest.TestCase):
     port = 1883
     
     # The username for broker authentication.
-    # Set both username and password, or neither, unless send_username_without_password is true.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Default is unset.
     username = ""
 
-    # Send the username without a password.
-    # Requires a non-empty username and an unset or empty password.
-    # For example, some brokers expect an API key in the username field.
-    # Default is false.
-    send_username_without_password = false
-    
     # The time in seconds to wait for a thread to shut down.
     # Default is 10.
     wait_for_thread_shutdown = 10
@@ -234,7 +231,6 @@ class TestDefaultConfiguration(unittest.TestCase):
 class TestValidateUsernameOnlyAuthentication(unittest.TestCase):
     def test_accepts_missing_password(self):
         error_msgs, warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
     username = station
 ''')
         self.assertEqual(error_msgs, [])
@@ -242,57 +238,11 @@ class TestValidateUsernameOnlyAuthentication(unittest.TestCase):
 
     def test_accepts_empty_password(self):
         error_msgs, warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
     username = station
     password =
 ''')
         self.assertEqual(error_msgs, [])
         self.assertEqual(warn_msgs, [])
-
-    def test_rejects_missing_username(self):
-        error_msgs, _warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
-''')
-        self.assertEqual(error_msgs, [
-            'Username-only authentication requires a non-empty username.'
-        ])
-
-    def test_rejects_empty_username(self):
-        error_msgs, _warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
-    username =
-''')
-        self.assertEqual(error_msgs, [
-            'Username-only authentication requires a non-empty username.'
-        ])
-
-    def test_rejects_non_empty_password(self):
-        error_msgs, _warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
-    username = station
-    password = secret
-''')
-        self.assertEqual(error_msgs, [
-            'Username-only authentication cannot use a password.'
-        ])
-
-    def test_rejects_literal_none_password(self):
-        error_msgs, _warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = true
-    username = station
-    password = None
-''')
-        self.assertEqual(error_msgs, [
-            'Username-only authentication cannot use a password.'
-        ])
-
-    def test_reports_invalid_boolean(self):
-        error_msgs, _warn_msgs = validate_auth_config('''[MQTTSubscribe]
-    send_username_without_password = maybe
-''')
-        self.assertEqual(error_msgs, [
-            "Invalid 'send_username_without_password' option; expected a boolean."
-        ])
 
 
 class TestValidateTopicsSection(unittest.TestCase):

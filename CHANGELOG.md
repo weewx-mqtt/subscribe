@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Add opt-in `send_username_without_password` authentication for brokers that accept a username without a password.
+- Support username-only authentication when the password is unset or empty. Such configurations
+  previously attempted an anonymous connection.
 
 ### Fixed
 

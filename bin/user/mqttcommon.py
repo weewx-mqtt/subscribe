@@ -750,22 +750,9 @@ def reason_code_string(api, event, rc):
     return text if text.endswith('.') else f'{text}.'
 
 
-def validate_username_only(username, password):
-    """ Validate credentials for username-only authentication. """
-    if not isinstance(username, str) or not username:
-        raise ValueError('Username-only authentication requires a non-empty username.')
-    if password is not None and (not isinstance(password, str) or password != ''):
-        raise ValueError('Username-only authentication cannot use a password.')
-
-
-def apply_credentials(client, username, password, *, username_only=False):
-    """ Set credentials, with an explicit username-only mode. """
-    if not isinstance(username_only, bool):
-        raise TypeError('username_only must be a bool.')
-    if username_only:
-        validate_username_only(username, password)
-        client.username_pw_set(username, None)
-    elif username is not None and password is not None:
+def apply_credentials(client, username, password):
+    """ Set credentials when a username is configured. """
+    if username is not None:
         client.username_pw_set(username, password)
 
 
