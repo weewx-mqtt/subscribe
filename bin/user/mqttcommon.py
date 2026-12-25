@@ -27,7 +27,7 @@ except ImportError:  # paho mqtt v1 has no MQTT v5 reason codes
 
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-MQTTCOMMON_API = (1, 5)
+MQTTCOMMON_API = (1, 6)
 
 API_V1 = 'v1'
 API_V2_MQTT3 = 'v2-mqtt3'
@@ -754,6 +754,11 @@ def apply_credentials(client, username, password):
     """ Set credentials when a username is configured. """
     if username is not None:
         client.username_pw_set(username, password)
+
+
+def invalid_credentials(username, password):
+    """ Return True when a password is configured without a username. """
+    return not username and bool(password)
 
 
 def configure_tls(client, tls_dict, *, format_error):
