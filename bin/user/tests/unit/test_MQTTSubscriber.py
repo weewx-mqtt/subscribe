@@ -140,13 +140,14 @@ class TestInitialization(BaseTestClass):
         host = 'host'
         port = random.randint(1000, 9999)
         keepalive = random.randint(1, 10)
-        config = create_subscriber_config(host=host, keepalive=keepalive, port=port, username=random_string(), password=None, archive_topic=None)
+        username = random_string()
+        config = create_subscriber_config(host=host, keepalive=keepalive, port=port, username=username, password=None, archive_topic=None)
 
         mock_logger = mock.Mock(spec=Logger)
 
         with patched_subscriber():
             SUT = MQTTSubscriberTest(config, mock_logger)
-            SUT.client.username_pw_set.assert_not_called()
+            SUT.client.username_pw_set.assert_called_once_with(username, None)
             SUT.client.connect.assert_called()
 
     @staticmethod
