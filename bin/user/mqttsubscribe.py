@@ -2542,6 +2542,8 @@ class MQTTSubscribeDriver(weewx.drivers.AbstractDevice):
 
         self.queue = next((q for q in self.subscriber.queues if q['name'] == self.archive_topic), None)
 
+        self.cache = RecordCache(self.logger)
+
         self.logger.info(12002, MQTTSubscribeDriver.log_messages[12002].format(wait_before_retry=self.wait_before_retry))
         self.subscriber.start()
 
@@ -2570,11 +2572,22 @@ class MQTTSubscribeDriver(weewx.drivers.AbstractDevice):
 
     def new_archive_record(self, event):
         """ Handle the new archive record event. """
+        self._update_cached_fields(event.record)
         self.logger.debug(11002, MQTTSubscribeDriver.log_messages[11002].format(
             dateTime=weeutil.weeutil.timestamp_to_string(event.record['dateTime']),
             record=to_sorted_string(event.record)))
         # Lines from here on belong to the record now being accumulated.
         self.logger.archive_timestamp = int(event.record['dateTime'] + event.record['interval'] * 60)
+
+    def _update_cached_fields(self, record):
+        ''' Fill in fields missing from the record with their last value, when 'expires_after' is configured.
+            The accumulator can add a field with a value of None (for example, windDir), so None is treated as missing. '''
+        if self.subscriber.cached_fields:
+            for field, options in self.subscriber.cached_fields.items():
+                if record.get(field) is not None:
+                    self.cache.update_value(field, record[field], record['usUnits'], record['dateTime'])
+                else:
+                    record[field] = self.cache.get_value(field, record['dateTime'], options['expires_after'])
 
     def end_archive_period(self, event):
         """ Handle the end archive period event."""
