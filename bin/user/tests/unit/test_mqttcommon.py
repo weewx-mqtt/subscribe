@@ -571,6 +571,33 @@ class TestApplyCredentials(unittest.TestCase):
         client.username_pw_set.assert_called_once_with('username', '')
 
 
+class TestValidateCredentials(unittest.TestCase):
+    @staticmethod
+    def _validate(credentials):
+        error_msgs = []
+        user.mqttcommon.validate_credentials('[MQTTTest]', credentials, error_msgs=error_msgs)
+        return error_msgs
+
+    def test_credentials_set(self):
+        assert not self._validate({'username': 'username', 'password': 'password'})
+
+    def test_username_only(self):
+        assert not self._validate({'username': 'username', 'password': None})
+
+    def test_password_only(self):
+        assert self._validate({'username': None, 'password': 'password'}) == [
+            "The [MQTTTest] section must set 'username' when 'password' is set."]
+
+    def test_no_credentials(self):
+        assert not self._validate({'username': None, 'password': None})
+
+    def test_empty_password_is_unset(self):
+        assert not self._validate({'username': 'username', 'password': ''})
+
+    def test_blank_username_and_password_are_unset(self):
+        assert not self._validate({'username': '', 'password': ''})
+
+
 class TestConfigureTLS(unittest.TestCase):
     @staticmethod
     def format_error(option, value):
@@ -709,7 +736,7 @@ class TestApiLevel(unittest.TestCase):
     def test_api_level(self):
         # Bump deliberately when adding or changing shared surface, and raise the
         # consumers' required level in the same round.
-        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 5))
+        self.assertEqual(user.mqttcommon.MQTTCOMMON_API, (1, 7))
 
 
 class TestLogger(unittest.TestCase):

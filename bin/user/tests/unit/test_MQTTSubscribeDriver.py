@@ -304,6 +304,35 @@ class TestgenLoopPackets(BaseTestClass):
                 mock_time.sleep.assert_not_called()
                 self.assertDictEqual(packet, self.queue_data)
 
+class TestCachedFields(BaseTestClass):
+    def run_records(self, cached_fields, records):
+        with mock.patch('user.mqttsubscribe.MQTTSubscriber') as mock_manager:
+            type(mock_manager.return_value).cached_fields = mock.PropertyMock(return_value=cached_fields)
+            type(mock_manager.return_value).queues = mock.PropertyMock(return_value=[])
+            SUT = MQTTSubscribeDriver({'MQTTSubscribeDriver': {'topics': {}}}, mock.Mock())
+            for record in records:
+                record.update({'usUnits': 1, 'interval': 5})
+                SUT.new_archive_record(mock.Mock(record=record))
+        return records
+
+    def test_missing_field_uses_last_value(self):
+        records = self.run_records({'UV': {'expires_after': None}}, [{'dateTime': 300, 'UV': 9.0}, {'dateTime': 600}])
+        self.assertEqual(records[1]['UV'], 9.0)
+
+    def test_none_is_treated_as_missing(self):
+        records = self.run_records({'windDir': {'expires_after': None}},
+                                   [{'dateTime': 300, 'windDir': 270.0}, {'dateTime': 600, 'windDir': None}, {'dateTime': 900}])
+        self.assertEqual([record['windDir'] for record in records], [270.0, 270.0, 270.0])
+
+    def test_value_expires(self):
+        records = self.run_records({'UV': {'expires_after': 600}},
+                                   [{'dateTime': 300, 'UV': 9.0}, {'dateTime': 600}, {'dateTime': 900}, {'dateTime': 1200}])
+        self.assertEqual([record['UV'] for record in records], [9.0, 9.0, None, None])
+
+    def test_not_configured(self):
+        records = self.run_records({}, [{'dateTime': 300, 'UV': 9.0}, {'dateTime': 600}])
+        self.assertNotIn('UV', records[1])
+
 class TestgenArchiveRecords(BaseTestClass):
     mock_StdEngine = mock.Mock()
 

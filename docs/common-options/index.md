@@ -8,30 +8,6 @@ nav_order: 2
 
 This configures the MQTT connection and any necessary WeeWX options.
 
-### Authentication
-
-Choose the credentials supported by the broker:
-
-| Authentication | `username` | `password` |
-| --- | --- | --- |
-| Anonymous | Unset | Unset |
-| Username only | Set (for example, an API key) | Unset or empty |
-| Username and password | Set | Set |
-
-For username-only authentication, for example:
-
-```ini
-username = YOUR_API_KEY
-password =
-```
-
-The extension hides the username in its configuration logs when used without a password.
-An API key remains a secret: protect the configuration file and use TLS to protect
-credentials in transit.
-
-Previously, a username without a password resulted in an anonymous connection attempt,
-it is now sent to the broker. The broker must support the chosen authentication mode.
-
 ### enable
 
 Set to `false` to disable the service. This is only used by the service. The default is `true`.
@@ -72,8 +48,9 @@ Default is `false`.
 
 ### username
 
-The username for broker authentication. When set without a password, the username is
-sent on its own. The default is unset; leave both credentials unset for anonymous access.
+The username for broker authentication. When set without a password, for example
+when using an API key, it is sent on its own and hidden in configuration logs.
+The default is unset. Leave both credentials unset for anonymous access.
 
 ### wait_for_thread_shutdown
 

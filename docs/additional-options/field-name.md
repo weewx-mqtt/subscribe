@@ -29,6 +29,9 @@ The ‘archive record cache’ caches values that may not be published in every 
 This specifies in seconds how long the cache is valid. A value of `0` means the cache is always expired.
 This is useful if the missing field should have a value of `None` instead of the previous value’.
 Setting `expires_after` to `None` means the cache never expires.
+When running as a driver, a field that is in the archive record with a value of `None` is treated as missing and the cached value is used.
+This is because the WeeWX accumulator can add a field, such as `windDir`, with a value of `None`.
+When running as a service, the cached value is only used when the field is not in the archive record.
 The default is not set
 
 #### filter_out_message_when

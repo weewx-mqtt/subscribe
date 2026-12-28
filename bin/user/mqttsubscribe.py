@@ -49,12 +49,8 @@ CONFIG_SPEC_TEXT = """ \
     # Default is false.
     log_mqtt = false
 
-    # Supported authentication depends on the broker:
-    # - Leave username and password unset for anonymous access.
-    # - Set only username for username-only authentication (i.e. API key).
-    # - Set both username and password for username/password authentication.
-    #
     # The password for broker authentication.
+    # Used only when a username is set.
     # Default is unset.
     password =
 
@@ -68,6 +64,7 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
+    # It can be set without a password, for example when using an API key.
     # Default is unset.
     username =
 
@@ -595,7 +592,7 @@ from weewx.engine import StdEngine, StdService
 
 # All the weewx-mqtt extensions ship their own copy of mqttcommon. Fail loudly when the
 # loaded copy is older than this extension needs, instead of with a mysterious error later.
-if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 5):
+if getattr(mqttcommon, 'MQTTCOMMON_API', (0, 0)) < (1, 7):
     raise ImportError("user.mqttcommon is too old. An older weewx-mqtt extension likely overwrote it during"
                       " install; reinstall or upgrade all the weewx-mqtt extensions.")
 
@@ -2024,7 +2021,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
 
     def __init__(self, service_dict, logger, *, api=None):
         self.logger = logger
-        username_only = bool(service_dict.get('username')) and not service_dict.get('password')
 
         protocol_string = service_dict.get('protocol', 'MQTTv311')
         protocol = mqttcommon.parse_protocol(protocol_string)
@@ -2035,7 +2031,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
          self.on_subscribe_message_id) = self.callback_message_ids[self.api]
 
         exclude_keys = ['password']
-        if username_only:
+        if service_dict.get('username') and not service_dict.get('password'):
             exclude_keys.append('username')
         sanitized_service_dict = {k: service_dict[k] for k in set(list(service_dict.keys())) - set(exclude_keys)}
         self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(sanitized_service_dict=sanitized_service_dict))
@@ -2084,7 +2080,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self.logger.info(32007, MQTTSubscriber.log_messages[32007].format(port=mqtt_options['port']))
         self.logger.info(32008, MQTTSubscriber.log_messages[32008].format(protocol=protocol_string))
         self.logger.info(32009, MQTTSubscriber.log_messages[32009].format(keepalive=mqtt_options['keepalive']))
-        if username_only:
+        if mqtt_options['username'] and mqtt_options['password'] is None:
             self.logger.info(32021, MQTTSubscriber.log_messages[32021])
         else:
             self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
@@ -2552,6 +2548,8 @@ class MQTTSubscribeDriver(weewx.drivers.AbstractDevice):
 
         self.queue = next((q for q in self.subscriber.queues if q['name'] == self.archive_topic), None)
 
+        self.cache = RecordCache(self.logger)
+
         self.logger.info(12002, MQTTSubscribeDriver.log_messages[12002].format(wait_before_retry=self.wait_before_retry))
         self.subscriber.start()
 
@@ -2580,11 +2578,22 @@ class MQTTSubscribeDriver(weewx.drivers.AbstractDevice):
 
     def new_archive_record(self, event):
         """ Handle the new archive record event. """
+        self._update_cached_fields(event.record)
         self.logger.debug(11002, MQTTSubscribeDriver.log_messages[11002].format(
             dateTime=weeutil.weeutil.timestamp_to_string(event.record['dateTime']),
             record=to_sorted_string(event.record)))
         # Lines from here on belong to the record now being accumulated.
         self.logger.archive_timestamp = int(event.record['dateTime'] + event.record['interval'] * 60)
+
+    def _update_cached_fields(self, record):
+        ''' Fill in fields missing from the record with their last value, when 'expires_after' is configured.
+            The accumulator can add a field with a value of None (for example, windDir), so None is treated as missing. '''
+        if self.subscriber.cached_fields:
+            for field, options in self.subscriber.cached_fields.items():
+                if record.get(field) is not None:
+                    self.cache.update_value(field, record[field], record['usUnits'], record['dateTime'])
+                else:
+                    record[field] = self.cache.get_value(field, record['dateTime'], options['expires_after'])
 
     def end_archive_period(self, event):
         """ Handle the end archive period event."""

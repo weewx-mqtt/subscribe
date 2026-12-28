@@ -27,7 +27,7 @@ except ImportError:  # paho mqtt v1 has no MQTT v5 reason codes
 
 # Bump when adding shared code consumers must have; each verifies it at import,
 # so a stale copy fails loudly.
-MQTTCOMMON_API = (1, 5)
+MQTTCOMMON_API = (1, 7)
 
 API_V1 = 'v1'
 API_V2_MQTT3 = 'v2-mqtt3'
@@ -754,6 +754,16 @@ def apply_credentials(client, username, password):
     """ Set credentials when a username is configured. """
     if username is not None:
         client.username_pw_set(username, password)
+
+
+def validate_credentials(section, config, *, error_msgs):
+    """ Append an error when a password is configured without a username.
+
+        `section` is the section label as shown to the user, brackets included. """
+    username = config.get('username') or None
+    password = config.get('password') or None
+    if not username and bool(password):
+        error_msgs.append(f"The {section} section must set 'username' when 'password' is set.")
 
 
 def configure_tls(client, tls_dict, *, format_error):
