@@ -72,7 +72,7 @@ class TestDefaultConfiguration(unittest.TestCase):
     # The password for broker authentication.
     # Used only when a username is set.
     # Default is unset.
-    password =
+    password = 
     
     # The port to connect to.
     # Default is 1883.
@@ -81,8 +81,8 @@ class TestDefaultConfiguration(unittest.TestCase):
     # The username for broker authentication.
     # It can be set without a password, for example when using an API key.
     # Default is unset.
-    username =
-
+    username = 
+    
     # The time in seconds to wait for a thread to shut down.
     # Default is 10.
     wait_for_thread_shutdown = 10
@@ -175,9 +175,10 @@ class TestDefaultConfiguration(unittest.TestCase):
         SUT = MQTTSubscribeConfiguration(None)
 
         # self.assertEqual(SUT.default_config.write()[5:], expected_config.split('\n'))
-        expected_lines = [line.rstrip() for line in expected_config.split('\n')]
-        actual_lines = [line.rstrip() for line in SUT.default_config.write()[5:]]
-        self.assertEqual(actual_lines, expected_lines)
+        i = 0
+        for config_line in SUT.default_config.write()[5:]:
+            self.assertEqual(config_line, expected_config.split('\n')[i])
+            i += 1
 
     def test_shipped_credentials_are_unset(self):
         spec_section = configobj.ConfigObj(CONFIG_SPEC_TEXT.splitlines())['MQTTSubscribe']

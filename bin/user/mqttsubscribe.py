@@ -1969,7 +1969,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
     log_messages = {
         # trace message
         # debug messages
-        31001: "Configuration (password removed): {sanitized_service_dict}.",
+        31001: "Configuration (removed: {excluded_keys}): {sanitized_service_dict}.",
         31003: "Starting loop.",
         # informational messages
         32001: "Archive topic: {archive_topic}.",
@@ -1981,7 +1981,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         32007: "Port: {port}.",
         32008: "Protocol: {protocol}.",
         32009: "Keepalive: {keepalive}.",
-        32010: "Username: {username}.",
         32011: "Min delay: {min_delay}.",
         32012: "Max delay: {max_delay}.",
         32013: "Password: set.",
@@ -1992,7 +1991,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         32018: "MQTT initialization complete.",
         32019: "Subscribing to {topic}, mid {mid}, result code {result}.",
         32020: "Connecting to {host}:{port}.",
-        32021: "Username-only authentication; username value hidden.",
         # paho callback messages, the message ids are per api variant
         62001: "Connected with result code {rc}, {error_string}",
         62002: "Connection flags: {flags}.",
@@ -2030,11 +2028,10 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
          self.on_disconnect_message_id,
          self.on_subscribe_message_id) = self.callback_message_ids[self.api]
 
-        exclude_keys = ['password']
-        if service_dict.get('username') and not service_dict.get('password'):
-            exclude_keys.append('username')
+        exclude_keys = ['username', 'password']
         sanitized_service_dict = {k: service_dict[k] for k in set(list(service_dict.keys())) - set(exclude_keys)}
-        self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(sanitized_service_dict=sanitized_service_dict))
+        self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(
+            excluded_keys=', '.join(exclude_keys), sanitized_service_dict=sanitized_service_dict))
 
         message_callback_config = service_dict.get('message_callback', None)
 
@@ -2080,7 +2077,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self.logger.info(32007, MQTTSubscriber.log_messages[32007].format(port=mqtt_options['port']))
         self.logger.info(32008, MQTTSubscriber.log_messages[32008].format(protocol=protocol_string))
         self.logger.info(32009, MQTTSubscriber.log_messages[32009].format(keepalive=mqtt_options['keepalive']))
-        self._log_username(mqtt_options)
         self.logger.info(32011, MQTTSubscriber.log_messages[32011].format(min_delay=mqtt_options['min_delay']))
         self.logger.info(32012, MQTTSubscriber.log_messages[32012].format(max_delay=mqtt_options['max_delay']))
         if mqtt_options['password'] is not None:
@@ -2100,12 +2096,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
             manage_weewx_config.add_observation_to_unit_dict(weewx_config)
 
         self._setup_mqtt(mqtt_options, message_callback_provider_name, message_callback_config)
-
-    def _log_username(self, mqtt_options):
-        if mqtt_options['username'] and mqtt_options['password'] is None:
-            self.logger.info(32021, MQTTSubscriber.log_messages[32021])
-        else:
-            self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
 
     @staticmethod
     def _resolve_api(protocol, protocol_string, api):

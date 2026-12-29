@@ -177,8 +177,7 @@ class TestInitialization(BaseTestClass):
             SUT.client.username_pw_set.assert_not_called()
             SUT.client.connect.assert_called_once()
 
-    @staticmethod
-    def test_username_and_password_set():
+    def test_username_and_password_set(self):
         host = 'host'
         port = random.randint(1000, 9999)
         keepalive = random.randint(1, 10)
@@ -192,8 +191,9 @@ class TestInitialization(BaseTestClass):
             SUT = MQTTSubscriberTest(config, mock_logger)
             SUT.client.username_pw_set.assert_called_once_with(username, password)
             SUT.client.connect.assert_called_once()
-            mock_logger.info.assert_any_call(
-                32010, MQTTSubscriber.log_messages[32010].format(username=username))
+            self.assertTrue(any(call[0][0] == 31001 for call in mock_logger.debug.call_args_list))
+            self.assertNotIn(username, str(mock_logger.mock_calls))
+            self.assertNotIn(password, str(mock_logger.mock_calls))
 
     def test_username_without_password(self):
         username = random_string()
@@ -210,8 +210,6 @@ class TestInitialization(BaseTestClass):
                     SUT = MQTTSubscriberTest(config, mock_logger)
                     SUT.client.username_pw_set.assert_called_once_with(username, None)
                     SUT.client.connect.assert_called_once()
-                    mock_logger.info.assert_any_call(32021, MQTTSubscriber.log_messages[32021])
-
                 self.assertNotIn(username, str(mock_logger.mock_calls))
 
     def test_clean_start_not_valid(self):
@@ -286,7 +284,7 @@ class TestDeprecatedOptions(BaseTestClass):
                 with mock.patch('user.mqttcommon.Logger', spec=Logger) as mock_logger:
                     MQTTSubscriberTest(config, mock_logger)
 
-                self.assertEqual(mock_logger.info.call_count, 15)
+                self.assertEqual(mock_logger.info.call_count, 14)
                 mock_logger.info.assert_any_call(32016, "'topic' is deprecated, use '[[topics]][[[topic name]]]'.")
 
     def test_topic_is_deprecated(self):
@@ -382,7 +380,7 @@ class TestDeprecatedOptions(BaseTestClass):
 
         with patched_subscriber():
             SUT = MQTTSubscriberTest(config, mock_logger)
-            self.assertEqual(SUT.logger.info.call_count, 14)
+            self.assertEqual(SUT.logger.info.call_count, 13)
             mock_logger.info.assert_any_call(32015, "'use_topic_as_fieldname' option is no longer needed and can be removed.")
 
     def test_log_is_deprecated(self):

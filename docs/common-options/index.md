@@ -49,7 +49,7 @@ Default is `false`.
 ### username
 
 The username for broker authentication. When set without a password, for example
-when using an API key, it is sent on its own and hidden in configuration logs.
+when using an API key, it is sent on its own.
 The default is unset. Leave both credentials unset for anonymous access.
 
 ### wait_for_thread_shutdown
