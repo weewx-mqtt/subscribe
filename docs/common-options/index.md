@@ -34,9 +34,8 @@ The default is 1.
 
 ### password
 
-The password for broker authentication.
-Set both `username` and `password`, or neither.
-The default is unset.
+The password for broker authentication. Leave it unset or empty for anonymous or
+username-only authentication. The default is unset.
 
 ### port
 
@@ -49,9 +48,9 @@ Default is `false`.
 
 ### username
 
-The username for broker authentication.
-Set both `username` and `password`, or neither.
-The default is unset; leave both unset when the broker allows anonymous access.
+The username for broker authentication. When set without a password, for example
+when using an API key, it is sent on its own.
+The default is unset. Leave both credentials unset for anonymous access.
 
 ### wait_for_thread_shutdown
 

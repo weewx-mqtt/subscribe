@@ -50,8 +50,8 @@ CONFIG_SPEC_TEXT = """ \
     log_mqtt = false
 
     # The password for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Used only when a username is set.
+    # Default is unset.
     password =
 
     # The port to connect to.
@@ -64,8 +64,8 @@ CONFIG_SPEC_TEXT = """ \
     protocol = MQTTv311
 
     # The username for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # It can be set without a password, for example when using an API key.
+    # Default is unset.
     username =
 
     # Less common options follow
@@ -1969,7 +1969,7 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
     log_messages = {
         # trace message
         # debug messages
-        31001: "Configuration (password removed): {sanitized_service_dict}.",
+        31001: "Configuration (removed: {excluded_keys}): {sanitized_service_dict}.",
         31003: "Starting loop.",
         # informational messages
         32001: "Archive topic: {archive_topic}.",
@@ -1981,7 +1981,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         32007: "Port: {port}.",
         32008: "Protocol: {protocol}.",
         32009: "Keepalive: {keepalive}.",
-        32010: "Username: {username}.",
         32011: "Min delay: {min_delay}.",
         32012: "Max delay: {max_delay}.",
         32013: "Password: set.",
@@ -2029,9 +2028,10 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
          self.on_disconnect_message_id,
          self.on_subscribe_message_id) = self.callback_message_ids[self.api]
 
-        exclude_keys = ['password']
+        exclude_keys = ['username', 'password']
         sanitized_service_dict = {k: service_dict[k] for k in set(list(service_dict.keys())) - set(exclude_keys)}
-        self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(sanitized_service_dict=sanitized_service_dict))
+        self.logger.debug(31001, MQTTSubscriber.log_messages[31001].format(
+            excluded_keys=', '.join(exclude_keys), sanitized_service_dict=sanitized_service_dict))
 
         message_callback_config = service_dict.get('message_callback', None)
 
@@ -2077,7 +2077,6 @@ class MQTTSubscriber():  # pylint: disable=too-many-instance-attributes
         self.logger.info(32007, MQTTSubscriber.log_messages[32007].format(port=mqtt_options['port']))
         self.logger.info(32008, MQTTSubscriber.log_messages[32008].format(protocol=protocol_string))
         self.logger.info(32009, MQTTSubscriber.log_messages[32009].format(keepalive=mqtt_options['keepalive']))
-        self.logger.info(32010, MQTTSubscriber.log_messages[32010].format(username=mqtt_options['username']))
         self.logger.info(32011, MQTTSubscriber.log_messages[32011].format(min_delay=mqtt_options['min_delay']))
         self.logger.info(32012, MQTTSubscriber.log_messages[32012].format(max_delay=mqtt_options['max_delay']))
         if mqtt_options['password'] is not None:

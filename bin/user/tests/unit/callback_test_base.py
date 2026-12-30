@@ -50,7 +50,7 @@ class CallbackTestBase(BaseTestClass):
 
                 SUT._on_connect(None, {}, flags, rc, None)
 
-                self.assertEqual(SUT.logger.info.call_count, 17)
+                self.assertEqual(SUT.logger.info.call_count, 16)
                 mock_logger.info.assert_any_call(
                     self.log_base + 1,
                     f"Connected with result code {rc}, "

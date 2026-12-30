@@ -70,8 +70,8 @@ class TestDefaultConfiguration(unittest.TestCase):
     log_mqtt = false
     
     # The password for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # Used only when a username is set.
+    # Default is unset.
     password = 
     
     # The port to connect to.
@@ -79,8 +79,8 @@ class TestDefaultConfiguration(unittest.TestCase):
     port = 1883
     
     # The username for broker authentication.
-    # Set both username and password, or neither.
-    # Default is unset; leave both unset when the broker allows anonymous access.
+    # It can be set without a password, for example when using an API key.
+    # Default is unset.
     username = 
     
     # The time in seconds to wait for a thread to shut down.
